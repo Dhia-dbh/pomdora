@@ -1,5 +1,7 @@
 import { PAUSE_MAX_MINUTES, SHOW_EXTEND_BEFORE_END_MINUTES, extensionBudget, pauseBudget, breakLength, compareBreak, BREAK_MIN, BREAK_MAX, } from "./budget.js";
 import { loadStats, saveStats, todayKey } from "./storage.js";
+import { chime } from "./sound.js";
+import { setupTheme } from "./theme.js";
 // ===== Find elements on the page =====
 function $(selector) {
     const element = document.querySelector(selector);
@@ -57,6 +59,7 @@ const statSessionsEl = $("#stat-sessions");
 const statFocusEl = $("#stat-focus");
 const statExtraEl = $("#stat-extra");
 const statPausesEl = $("#stat-pauses");
+const themeToggleButton = $("#theme-toggle");
 // Picks a random item from a list
 function pick(list) {
     return list[Math.floor(Math.random() * list.length)];
@@ -386,9 +389,11 @@ function tick() {
     const now = Date.now();
     if (phase === "focus" && now >= endTime) {
         finishFocus();
+        chime("focus-end");
     }
     else if (phase === "break" && now >= endTime) {
         finishBreak();
+        chime("break-end");
     }
     else if (phase === "paused" && now >= pauseEndsAt) {
         resume(true); // the 3 minutes are over
@@ -406,5 +411,6 @@ breakMoreButton.addEventListener("click", () => changeBreak(1));
 buildPresets();
 render();
 setInterval(tick, 250);
+setupTheme(themeToggleButton);
 // Turn on the ring animation after the first frame has been drawn
 requestAnimationFrame(() => requestAnimationFrame(() => appEl.classList.add("is-ready")));

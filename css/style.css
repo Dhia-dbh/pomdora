@@ -15,6 +15,36 @@
   --font: "Manrope", "Segoe UI", system-ui, sans-serif;
 }
 
+/* ===== Dark theme ===== */
+[data-theme="dark"] {
+  --bg: #17162a;
+  --surface: #211f38;
+  --track: #2b2946;
+  --text: #f4f1fa;
+  --muted: #a9a6c2;
+  --line: #34314f;
+  --focus: #ff8a5b;   /* coral = focus */
+  --break: #7dd3a8;   /* mint = break */
+  --extra: #ffd166;   /* amber = extra time */
+  --on-color: #17162a;
+  color-scheme: dark;
+}
+
+/* ===== Light theme ===== */
+[data-theme="light"] {
+  --bg: #39641a31;
+  --surface: #ffffff;
+  --track: #e7e3f1;
+  --text: #1d1b2f;
+  --muted: #5f5b7a;
+  --line: #e1ddee;
+  --focus: #d9542a;   /* darker coral, readable on white */
+  --break: #23875c;
+  --extra: #b07800;
+  --on-color: #ffffff;
+  color-scheme: light;
+}
+
 /* The current colour: coral normally, amber during extra time */
 .app {
   --current: var(--focus);
@@ -39,6 +69,7 @@ body {
   color: var(--text);
   font-family: var(--font);
   line-height: 1.55;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 h1,
@@ -54,8 +85,28 @@ p {
 }
 
 .topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 2rem;
 }
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-button:hover { color: var(--text); }
+.icon-button:focus-visible { outline: 3px solid var(--current); outline-offset: 3px; }
+
+/* Show the moon in dark mode, the sun in light mode */
+[data-theme="dark"] .icon-sun,
+[data-theme="light"] .icon-moon { display: none; }
 
 .brand {
   font-weight: 800;
@@ -170,7 +221,7 @@ p {
 }
 
 .ring-track {
-  stroke: var(--surface);
+  stroke: var(--track);
 }
 
 .ring-progress {

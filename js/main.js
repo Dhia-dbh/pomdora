@@ -402,6 +402,35 @@ function tick() {
         render();
     }
 }
+// ===== Keyboard shortcuts: Space = big button, R = reset =====
+function setupKeyboard() {
+    // Is the user moving around with Tab (keyboard) or with the mouse?
+    let usingKeyboard = false;
+    document.addEventListener("pointerdown", () => {
+        usingKeyboard = false;
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Tab") {
+            usingKeyboard = true; // keyboard navigation: buttons handle Space themselves
+            return;
+        }
+        // Ignore held-down keys and combinations like Ctrl+R (reload)
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey)
+            return;
+        // A button reached with Tab: let it handle Space itself
+        const target = event.target;
+        if (usingKeyboard && target.closest("button, a, input, textarea"))
+            return;
+        if (event.code === "Space") {
+            event.preventDefault(); // no scrolling, and no "click" on a mouse-focused button
+            if (!primaryButton.disabled)
+                primaryAction();
+        }
+        else if (event.key.toLowerCase() === "r" && !resetButton.hidden) {
+            reset();
+        }
+    });
+}
 // ===== Start everything =====
 primaryButton.addEventListener("click", primaryAction);
 resetButton.addEventListener("click", reset);
@@ -412,5 +441,6 @@ buildPresets();
 render();
 setInterval(tick, 250);
 setupTheme(themeToggleButton);
+setupKeyboard();
 // Turn on the ring animation after the first frame has been drawn
 requestAnimationFrame(() => requestAnimationFrame(() => appEl.classList.add("is-ready")));

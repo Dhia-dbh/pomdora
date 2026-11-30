@@ -520,3 +520,50 @@ kbd {
   font-weight: 600;
   color: var(--text);
 }
+
+/* ===== Research section ===== */
+.why {
+  margin-top: 2rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
+.why summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 1.05rem;
+  width: fit-content;
+}
+.why summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.why-body {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 46rem;
+  margin-top: 1rem;
+  color: var(--muted);
+}
+.why-body strong {
+  color: var(--text);
+}
+.why-body a,
+.footer a,
+.hint-link {
+  color: var(--focus);
+  font-weight: 600;
+  text-underline-offset: 0.18em;
+}
+
+.hint-link {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.footer {
+  margin-top: 2rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}

@@ -76,6 +76,8 @@ const statFocusEl = $<HTMLElement>("#stat-focus");
 const statExtraEl = $<HTMLElement>("#stat-extra");
 const statPausesEl = $<HTMLElement>("#stat-pauses");
 const themeToggleButton = $<HTMLButtonElement>("#theme-toggle");
+const whyEl = $<HTMLDetailsElement>("#why");
+const whyLink = $<HTMLAnchorElement>("#why-link");
 // Picks a random item from a list
 function pick<T>(list: readonly T[]): T {
   return list[Math.floor(Math.random() * list.length)];
@@ -497,7 +499,12 @@ render();
 setInterval(tick, 250);
 setupTheme(themeToggleButton);
 setupKeyboard();
+
 // Turn on the ring animation after the first frame has been drawn
 requestAnimationFrame(() =>
   requestAnimationFrame(() => appEl.classList.add("is-ready")),
 );
+// "Why this rhythm?" opens the research section and scrolls to it
+whyLink.addEventListener("click", () => {
+  whyEl.open = true;
+});

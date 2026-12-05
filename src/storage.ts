@@ -11,7 +11,7 @@ export interface DayStats {
   pauses: number;
 }
 
-const STATS_KEY = "good-enough:stats";
+const STATS_KEY = "pomdora:stats";
 
 /** Today's date in the user's own time zone, as YYYY-MM-DD. */
 export function todayKey(now: Date = new Date()): string {

@@ -1,7 +1,7 @@
 // ==========================================================
 // storage.ts: today's stats, saved in localStorage.
 // ==========================================================
-const STATS_KEY = "good-enough:stats";
+const STATS_KEY = "pomdora:stats";
 /** Today's date in the user's own time zone, as YYYY-MM-DD. */
 export function todayKey(now = new Date()) {
     const y = now.getFullYear();

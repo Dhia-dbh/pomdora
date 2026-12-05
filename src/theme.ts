@@ -5,7 +5,7 @@
 
 type Theme = "dark" | "light";
 
-const THEME_KEY = "good-enough:theme";
+const THEME_KEY = "pomdora:theme";
 
 function saveTheme(theme: Theme): void {
   try {

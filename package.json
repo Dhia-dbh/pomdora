@@ -1,7 +1,7 @@
 {
-  "name": "good-enough",
+  "name": "pomdora",
   "version": "1.0.0",
-  "description": "",
+  "description": "Pomdora: a focus timer for perfectionists. Based on good-enough by ShirazMK.",
   "main": "index.js",
   "scripts": {
     "build": "tsc",
@@ -12,16 +12,17 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ShirazMK/good-enough.git"
+    "url": "git+https://github.com/Dhia-dbh/pomdora.git"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Dhia Ben Hamouda",
+  "license": "UNLICENSED",
+  "private": true,
   "type": "module",
   "bugs": {
-    "url": "https://github.com/ShirazMK/good-enough/issues"
+    "url": "https://github.com/Dhia-dbh/pomdora/issues"
   },
-  "homepage": "https://github.com/ShirazMK/good-enough#readme",
+  "homepage": "https://github.com/Dhia-dbh/pomdora#readme",
   "devDependencies": {
     "prettier": "^3.10.1",
     "typescript": "^7.0.2"

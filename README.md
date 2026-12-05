@@ -1,14 +1,14 @@
-# ⏱️ Good Enough
+# ⏱️ Pomdora
+
+> Based on [good-enough](https://github.com/ShirazMK/good-enough) by Shiraz ([ShirazMK](https://github.com/ShirazMK)), used with her permission. See [Credits](#credits).
 
 **A focus timer for perfectionists.** Fixed sessions keep you moving, a small budget of extra time lets you finish that one last step, and your break grows with the work you actually did.
 
-🌐 **Live:** https://shirazmk.github.io/good-enough
+![Pomdora timer](<assets/Screenshot 2026-11-30 014518_edited.png>)
 
-![Good Enough timer](assets/screenshot.png)
+## Why it exists
 
-## Why I built it
-
-I'm a perfectionist. Normal Pomodoro timers interrupt me exactly when I'm one step away from finishing, and without a timer I never stop polishing. So I built a timer that is flexible, but only a little, and never forever.
+In the words of the original author: *"I'm a perfectionist. Normal Pomodoro timers interrupt me exactly when I'm one step away from finishing, and without a timer I never stop polishing. So I built a timer that is flexible, but only a little, and never forever."*
 
 ## Features
 
@@ -81,4 +81,19 @@ tests/                  unit tests for the rules
 npm install
 npm run watch    # compiles TypeScript from src/ to js/ on every save
 npm test         # builds and runs the unit tests
-npm run
+```
+
+Then open `index.html` in your browser.
+
+## Credits
+
+Pomdora is based on [good-enough](https://github.com/ShirazMK/good-enough), created by Shiraz ([ShirazMK](https://github.com/ShirazMK)). The original idea, design and code are hers, and the project's commit history is kept to preserve her authorship. Thank you, Shiraz! 🍅
+
+Pomdora is maintained independently by Dhia Ben Hamouda ([Dhia-dbh](https://github.com/Dhia-dbh)) and is not affiliated with or endorsed by the original project.
+
+## Copyright & Permission
+
+- Original code © Shiraz (ShirazMK). All rights reserved. Used by Dhia Ben Hamouda under personal permission from the author. This permission is not transferable and does not extend to anyone else.
+- Modifications © 2026 Dhia Ben Hamouda. All rights reserved.
+
+No license is granted. You may not copy, modify, distribute, or use this code, in whole or in part, without written permission from the respective copyright holder(s).

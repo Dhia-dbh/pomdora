@@ -54,7 +54,7 @@ const MINUTE = 60 * 1000; // one minute in milliseconds
 
 // The lengths a user can choose. "as const" makes the list read-only.
 const SESSION_PRESETS = [25, 35, 50, 60, 75, 90] as const;
-const STORAGE_KEY = "good-enough:session";
+const STORAGE_KEY = "pomdora:session";
 
 const END_MESSAGES = [
   "Good enough. Ship it.",
@@ -428,8 +428,8 @@ function render(): void {
   resetButton.hidden = !isRunning;
 
   document.title = isRunning
-    ? `${formatTime(remaining())} · ${PHASE_LABELS[phase]} | Good Enough`
-    : "Good Enough";
+    ? `${formatTime(remaining())} · ${PHASE_LABELS[phase]} | Pomdora`
+    : "Pomdora";
   // Highlight the chosen length; lock the others while a session runs
   presetsEl.querySelectorAll<HTMLButtonElement>(".preset").forEach((button) => {
     const isSelected = Number(button.dataset.minutes) === sessionMinutes;

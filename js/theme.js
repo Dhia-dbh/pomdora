@@ -2,7 +2,7 @@
 // theme.ts: dark/light mode switch, remembered in localStorage.
 // (The saved theme is applied early by a small script in index.html.)
 // ==========================================================
-const THEME_KEY = "good-enough:theme";
+const THEME_KEY = "pomdora:theme";
 function saveTheme(theme) {
     try {
         localStorage.setItem(THEME_KEY, theme);

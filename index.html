@@ -1,208 +1,27 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
-
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pomdora | A focus timer for perfectionists</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
-  <script>
-    // Apply the saved theme BEFORE the page is drawn, so it never flashes
-    try {
-      const saved = localStorage.getItem("pomdora:theme");
-      if (saved) document.documentElement.dataset.theme = saved;
-      else if (matchMedia("(prefers-color-scheme: light)").matches)
-        document.documentElement.dataset.theme = "light";
-    } catch (e) { }
-  </script>
-</head>
-
-<body>
-  <div class="app" id="app">
-    <header class="topbar">
-      <p class="brand">Pomdora</p>
-      <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to light mode">
-        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor" />
-        </svg>
-        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
-          <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path
-              d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
-          </g>
-        </svg>
-      </button>
-    </header>
-
-    <main class="layout">
-      <section class="timer">
-        <h1 class="phase-label" id="phase-label">Ready when you are</h1>
-
-        <div class="ring-wrap">
-          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-            <circle class="ring-track" cx="100" cy="100" r="88" />
-            <circle class="ring-extra" id="ring-extra" cx="100" cy="100" r="88" />
-            <circle class="ring-progress" id="ring-progress" cx="100" cy="100" r="88" />
-          </svg>
-          <div class="ring-center">
-            <p class="time" id="time" role="timer">25:00</p>
-            <p class="sub-time" id="sub-time"></p>
-          </div>
-        </div>
-
-        <p class="message" id="message" aria-live="polite">
-          Pick a session length and press Start.
-        </p>
-
-        <div class="actions">
-          <button class="button" id="primary" type="button">Start focus</button>
-          <button class="button button-quiet" id="reset" type="button">Reset</button>
-        </div>
-        <p class="shortcuts">
-          Keyboard: <kbd>Space</kbd> start or pause, <kbd>R</kbd> reset
-        </p>
-
-        <div class="break-picker" id="break-picker" hidden>
-          <p class="break-picker-title">Break length</p>
-          <div class="stepper">
-            <button class="stepper-button" type="button" id="break-less" aria-label="Shorter break">
-              −
-            </button>
-            <output class="stepper-value" id="break-value" aria-live="polite">5 min</output>
-            <button class="stepper-button" type="button" id="break-more" aria-label="Longer break">
-              +
-            </button>
-          </div>
-          <p class="break-hint" id="break-hint"></p>
-          <a class="hint-link" id="why-link" href="#why">Why this rhythm?</a>
-        </div>
-
-        <div class="extend" id="extend" hidden>
-          <p class="extend-question">Almost done with that last step?</p>
-          <div class="extend-buttons">
-            <button class="button button-extra" type="button" data-extend="5">
-              +5 min
-            </button>
-            <button class="button button-extra" type="button" data-extend="10">
-              +10 min
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <aside class="panel">
-        <section class="card" aria-labelledby="budget-title">
-          <h2 id="budget-title">This session's budget</h2>
-          <div class="meter">
-            <div class="meter-head">
-              <span class="meter-name">Extra time</span>
-              <span class="meter-value" id="extra-text"></span>
-            </div>
-            <div class="blocks" id="extra-blocks" aria-hidden="true"></div>
-          </div>
-          <div class="meter">
-            <div class="meter-head">
-              <span class="meter-name">Pauses</span>
-              <span class="meter-value" id="pause-text"></span>
-            </div>
-            <div class="dots" id="pause-dots" aria-hidden="true"></div>
-          </div>
-        </section>
-
-        <section class="card" aria-labelledby="length-title">
-          <h2 id="length-title">Session length in minutes</h2>
-          <div class="presets" id="presets" role="group" aria-labelledby="length-title"></div>
-          <dl class="plan">
-            <div>
-              <dt>Break afterwards</dt>
-              <dd id="plan-break"></dd>
-            </div>
-            <div>
-              <dt>Extra time</dt>
-              <dd id="plan-extra"></dd>
-            </div>
-            <div>
-              <dt>Pauses</dt>
-              <dd id="plan-pauses"></dd>
-            </div>
-          </dl>
-        </section>
-        <section class="card" aria-labelledby="today-title">
-          <h2 id="today-title">Today</h2>
-          <dl class="stats">
-            <div>
-              <dt>Sessions</dt>
-              <dd id="stat-sessions">0</dd>
-            </div>
-            <div>
-              <dt>Focus time</dt>
-              <dd id="stat-focus">0 min</dd>
-            </div>
-            <div>
-              <dt>Extra time</dt>
-              <dd id="stat-extra">0 min</dd>
-            </div>
-            <div>
-              <dt>Pauses</dt>
-              <dd id="stat-pauses">0</dd>
-            </div>
-          </dl>
-        </section>
-      </aside>
-    </main>
-    <details class="why" id="why">
-      <summary>Why these limits?</summary>
-      <div class="why-body">
-        <p>
-          <strong>Fixed breaks beat "I'll stop when I feel like it".</strong>
-          Students who took scheduled breaks finished the same work in less
-          time and in a better mood than students who decided on their own.
-          <a href="https://doi.org/10.1111/bjep.12593">Biwer et al., 2023</a>
-        </p>
-        <p>
-          <strong>But a strict timer can wear you down.</strong>
-          Another study found fatigue rose faster with strict Pomodoro breaks
-          than with self-chosen ones. That's why there's a small, limited
-          budget of extra time.
-          <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12292963/">Study on Pomodoro, Flowtime and self-regulated
-            breaks</a>
-        </p>
-        <p>
-          <strong>Being interrupted has a cost.</strong>
-          People who get interrupted catch up by working faster, but with more
-          stress. So you can finish that last step instead of being cut off.
-          <a href="https://doi.org/10.1145/1357054.1357072">Mark, Gudith and Klocke, 2008</a>
-        </p>
-        <p>
-          <strong>Short breaks restore energy, and harder work needs longer
-            ones.</strong>
-          Pauses stay under 10 minutes, and your break grows with the time you
-          actually worked.
-          <a href="https://doi.org/10.1371/journal.pone.0272460">Albulescu et al., 2022</a>
-        </p>
-        <p>
-          <strong>90 minutes is the ceiling.</strong>
-          Attention seems to rise and fall in cycles of roughly 90 minutes.
-          The evidence for this during the day is debated, so here it's only
-          used as a sensible maximum.
-          <a href="https://en.wikipedia.org/wiki/Basic_rest%E2%80%93activity_cycle">Basic rest–activity cycle</a>
-        </p>
-      </div>
-    </details>
-
-    <footer class="footer">
-      <p>
-        Made by <a href="https://github.com/ShirazMK">Chiraz Mejhed</a>, a
-        perfectionist who needed this.
-      </p>
-    </footer>
-  </div>
-
-  <script type="module" src="js/main.js"></script>
-</body>
-
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pomdora | A focus timer for perfectionists</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      // Apply the saved theme BEFORE the page is drawn, so it never flashes
+      try {
+        const saved = localStorage.getItem("pomdora:theme");
+        if (saved) document.documentElement.dataset.theme = saved;
+        else if (matchMedia("(prefers-color-scheme: light)").matches)
+          document.documentElement.dataset.theme = "light";
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     alias: { $lib: fileURLToPath(new URL("./src/lib", import.meta.url)) },
     // Tests run Svelte's browser build, so runes stay reactive
-    conditions: process.env.VITEST ? ["browser"] : [],
+    ...(process.env.VITEST && { conditions: ["browser"] }),
   },
   test: {
     environment: "jsdom",

@@ -18,8 +18,7 @@ function isPreset(minutes: number): boolean {
 /** The chosen session length in minutes. */
 export const session = persisted("pomdora:session", DEFAULT_SESSION, {
   serialize: String,
-  deserialize: (raw) =>
-    isPreset(Number(raw)) ? Number(raw) : DEFAULT_SESSION,
+  deserialize: (raw) => (isPreset(Number(raw)) ? Number(raw) : DEFAULT_SESSION),
 });
 
 type ThemeName = "dark" | "light";

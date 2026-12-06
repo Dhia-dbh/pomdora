@@ -41,7 +41,11 @@
   <p class="mt-3.5 text-left text-[0.92rem] text-muted">
     {breakHint(timer.breakMinutes, timer.recommendedBreak, timer.workedMinutes)}
   </p>
-  <a class="link mt-1.5 inline-block text-[0.88rem]" href="#why" onclick={onwhy}>
+  <a
+    class="mt-1.5 inline-block text-[0.88rem] link"
+    href="#why"
+    onclick={onwhy}
+  >
     Why this rhythm?
   </a>
 </div>

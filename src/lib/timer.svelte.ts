@@ -60,7 +60,9 @@ export class Timer {
   }
   get isRunning(): boolean {
     return (
-      this.phase === "focus" || this.phase === "paused" || this.phase === "break"
+      this.phase === "focus" ||
+      this.phase === "paused" ||
+      this.phase === "break"
     );
   }
   get remaining(): number {
@@ -106,7 +108,8 @@ export class Timer {
     return this.phase === "focus" && this.pausesLeft <= 0;
   }
   get primaryLabel(): string {
-    if (this.phase === "focus-done") return `Start ${this.breakMinutes}-min break`;
+    if (this.phase === "focus-done")
+      return `Start ${this.breakMinutes}-min break`;
     if (this.primaryDisabled) return "No pauses left";
     return BUTTON_LABELS[this.phase];
   }
@@ -167,7 +170,9 @@ export class Timer {
       return;
     }
     this.message =
-      EXTEND_MESSAGES[Math.min(this.#extensionsCount, EXTEND_MESSAGES.length - 1)];
+      EXTEND_MESSAGES[
+        Math.min(this.#extensionsCount, EXTEND_MESSAGES.length - 1)
+      ];
     this.extensionUsed += minutes;
     stats.add("extensionMinutes", minutes);
     this.#extensionsCount++;

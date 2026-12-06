@@ -40,14 +40,13 @@
       cx="100"
       cy="100"
       r={RADIUS}
-      style:stroke-dasharray="{LENGTH * timer.extraFraction} {LENGTH}"
+      style:stroke-dasharray={`${LENGTH * timer.extraFraction} ${LENGTH}`}
       style:stroke-dashoffset={-LENGTH * (1 - timer.extraFraction)}
     />
     <circle
       class={[
         timer.phase === "paused" ? "stroke-muted" : "stroke-accent",
-        ready &&
-          "[transition:stroke-dashoffset_0.3s_linear,stroke_0.4s_ease]",
+        ready && "[transition:stroke-dashoffset_0.3s_linear,stroke_0.4s_ease]",
       ]}
       cx="100"
       cy="100"

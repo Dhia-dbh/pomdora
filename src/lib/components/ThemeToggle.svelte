@@ -6,7 +6,7 @@
 
 <button
   type="button"
-  class="focus-ring grid size-10 cursor-pointer place-items-center rounded-full border border-line text-muted hover:text-fg"
+  class="grid size-10 cursor-pointer place-items-center rounded-full border border-line text-muted focus-ring hover:text-fg"
   aria-label="Switch to {next} mode"
   onclick={() => theme.toggle()}
 >

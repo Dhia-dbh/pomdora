@@ -25,7 +25,7 @@
       <!-- Lock the other lengths while a session runs -->
       <button
         type="button"
-        class="focus-ring min-h-[2.6rem] cursor-pointer rounded-[10px] border-[1.5px] border-line font-extrabold enabled:hover:border-focus disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:border-focus aria-pressed:bg-focus aria-pressed:text-on-color"
+        class="min-h-[2.6rem] cursor-pointer rounded-[10px] border-[1.5px] border-line font-extrabold focus-ring enabled:hover:border-focus disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:border-focus aria-pressed:bg-focus aria-pressed:text-on-color"
         aria-label="{minutes} minute session"
         aria-pressed={selected}
         disabled={timer.isRunning && !selected}

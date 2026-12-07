@@ -9,15 +9,16 @@ The first version was drawn in code by `scripts/draw-companion.mjs`
 LibreSprite, Pixelorama or Piskel, keep the grid, and save over it. Running
 the script again overwrites hand edits, so stop using it once you take over.
 
-| Tag       | Used when                                              |
-| --------- | ------------------------------------------------------ |
-| `box`     | the box alone, while the tomato is out chasing         |
-| `idle`    | the timer is off: peeking out of the box               |
-| `peek`    | a session starts: it pops out                          |
-| `sit`     | focus: sitting on the lid                              |
-| `cheer`   | a session ends, or the cursor reached the Start button |
-| `nap`     | a break                                                |
-| `nervous` | extra time is running low                              |
-| `lick`    | the cursor comes close while it's already bitten       |
-| `hop`     | chasing the cursor                                     |
-| `chomp`   | the bite                                               |
+| Tag       | Used when                                               |
+| --------- | ------------------------------------------------------- |
+| `box`     | the box alone, while the tomato is out                  |
+| `idle`    | the timer is off: peeking out of the box (on the clock) |
+| `peek`    | a session starts: it pops out                           |
+| `sit`     | focus: sitting on the lid                               |
+| `cheer`   | a session ends, or the cursor reached the Start button  |
+| `nap`     | a break                                                 |
+| `nervous` | extra time is running low                               |
+| `lick`    | the cursor comes close while it's already bitten        |
+| `hop`     | chasing the cursor                                      |
+| `chomp`   | the bite                                                |
+| `stand`   | out of the box, standing somewhere on the page          |

@@ -115,3 +115,43 @@ export function shouldAskName(o: {
     o.phase !== "paused"
   );
 }
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+}
+
+/**
+ * Picks a spot for a stroll: the top edge of one of the `perches` (cards,
+ * buttons...), or the bottom of the screen. Only spots on screen, and
+ * not too close to home. Null when there's nowhere to go.
+ */
+export function pickPerch(
+  perches: Box[],
+  home: { x: number; y: number },
+  screen: { width: number; height: number },
+  random: () => number = Math.random,
+): { x: number; y: number } | null {
+  const MARGIN = 40;
+  const spots: { x: number; y: number }[] = perches
+    .filter(
+      (p) => p.width > 2 * MARGIN && p.top > 80 && p.top < screen.height - 20,
+    )
+    .map((p) => ({
+      x: p.left + MARGIN + random() * (p.width - 2 * MARGIN),
+      y: p.top,
+    }));
+  // The floor
+  spots.push({
+    x: MARGIN + random() * (screen.width - 2 * MARGIN),
+    y: screen.height - 6,
+  });
+  const far = spots.filter(
+    (s) =>
+      s.x >= MARGIN &&
+      s.x <= screen.width - MARGIN &&
+      Math.hypot(s.x - home.x, s.y - home.y) > 120,
+  );
+  return far.length ? far[Math.floor(random() * far.length)] : null;
+}

@@ -26,7 +26,7 @@
   </h3>
   <p class="mb-3 text-muted">
     {daySummary(sum, Number(day.slice(8)))}
-    {#if streak.isFrozen(day)}A freeze kept your streak warm. ❄{/if}
+    {#if streak.isFrozen(day)}A freeze kept your streak warm.{/if}
   </p>
 
   {#if sessions.length > 0}

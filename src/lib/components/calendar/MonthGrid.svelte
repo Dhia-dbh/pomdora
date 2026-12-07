@@ -4,6 +4,7 @@
   import { totals, type SessionRecord } from "$lib/history.svelte";
   import { dayLevel } from "$lib/streak";
   import { streak } from "$lib/streak.svelte";
+  import Icon from "../Icon.svelte";
 
   let {
     month,
@@ -71,12 +72,11 @@
     >
       {Number(day.slice(8))}
       {#if frozen}
-        <span
-          class="absolute -top-1 -right-1 text-[0.8rem] text-ice"
-          aria-hidden="true"
-        >
-          ❄
-        </span>
+        <Icon
+          name="snowflake"
+          size={14}
+          class="absolute -top-1.5 -right-1.5 rounded-full bg-surface text-ice"
+        />
       {/if}
     </button>
   {/each}

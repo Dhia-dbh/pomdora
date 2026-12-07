@@ -1,0 +1,525 @@
+// ==========================================================
+// draw-companion.mjs: draws the first version of the companion, a
+// tomato living in Pandora's box, as a 32 × 32 pixel-art sprite sheet.
+//
+//   node scripts/draw-companion.mjs
+//
+// Writes src/lib/companion/tomato.png and tomato.json (Aseprite's
+// "Array" export format, with one tag per animation). From here on, the
+// PNG can be edited by hand in Aseprite, LibreSprite, Pixelorama or Piskel:
+// keep the 32 × 32 grid, 8 frames per row, and the JSON keeps working.
+// No packages needed: the PNG is written with Node's own zlib.
+// ==========================================================
+import { writeFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
+
+const SIZE = 32;
+const COLUMNS = 8;
+
+const C = {
+  line: "#2b1a14",
+  wood: "#9a6233",
+  woodDark: "#6e4220",
+  woodLight: "#b97a43",
+  inside: "#1a0f0a",
+  gold: "#f2c14e",
+  goldDark: "#b8861e",
+  red: "#e8463c",
+  redDark: "#b52e2a",
+  redLight: "#ff8a74",
+  leaf: "#4caf50",
+  leafDark: "#2e7d32",
+  white: "#ffffff",
+  eye: "#1d1b2f",
+  mouth: "#5a1a1a",
+  tongue: "#ff8fa3",
+  cheek: "#ff6f86",
+  sweat: "#8ecae6",
+  zzz: "#9aa7ff",
+};
+
+// ---------- A tiny canvas ----------
+class Frame {
+  px = new Map(); // "x,y" -> colour
+  set(x, y, color) {
+    if (x >= 0 && y >= 0 && x < SIZE && y < SIZE)
+      this.px.set(`${x},${y}`, color);
+  }
+  get(x, y) {
+    return this.px.get(`${x},${y}`);
+  }
+  rect(x0, y0, x1, y1, color) {
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) this.set(x, y, color);
+  }
+}
+
+// ---------- The box ----------
+/** The box; `inside` draws what's in it, between its dark inside and its front. */
+function box(f, lift = 0, inside = () => {}) {
+  // Inside, seen through the gap when the lid is up
+  if (lift > 0) f.rect(7, 22 - lift + 1, 24, 22, C.inside);
+  inside(f);
+  // Body
+  f.rect(7, 23, 24, 30, C.wood);
+  f.rect(7, 27, 24, 27, C.woodDark); // a plank line
+  f.rect(7, 23, 24, 23, C.line);
+  f.rect(7, 30, 24, 30, C.line);
+  f.rect(6, 23, 6, 30, C.line);
+  f.rect(25, 23, 25, 30, C.line);
+  // Gold corners and the lock
+  for (const [x, y] of [
+    [7, 24],
+    [24, 24],
+    [7, 29],
+    [24, 29],
+  ])
+    f.set(x, y, C.gold);
+  f.rect(15, 24, 16, 26, C.gold);
+  f.set(15, 25, C.line);
+  f.set(16, 26, C.goldDark);
+  // Lid
+  const top = 19 - lift;
+  f.rect(6, top, 25, top + 3, C.woodLight);
+  f.rect(6, top + 2, 25, top + 2, C.gold); // the gold band
+  f.rect(6, top, 25, top, C.line);
+  f.rect(6, top + 3, 25, top + 3, C.line);
+  f.rect(5, top, 5, top + 3, C.line);
+  f.rect(26, top, 26, top + 3, C.line);
+  f.rect(7, top + 1, 24, top + 1, C.wood);
+}
+
+// ---------- The tomato ----------
+function tomato(f, cx, cy, o = {}) {
+  const { rx = 7, ry = 6, eyes = "open", mouth = "smile", arms = "none" } = o;
+  const inside = (x, y) =>
+    ((x - cx) / (rx + 0.5)) ** 2 + ((y - cy) / (ry + 0.5)) ** 2 <= 1;
+  for (let y = cy - ry - 1; y <= cy + ry + 1; y++) {
+    for (let x = cx - rx - 1; x <= cx + rx + 1; x++) {
+      if (!inside(x, y)) continue;
+      const edge =
+        !inside(x - 1, y) ||
+        !inside(x + 1, y) ||
+        !inside(x, y - 1) ||
+        !inside(x, y + 1);
+      const shade = x - cx > rx * 0.45 || y - cy > ry * 0.6;
+      f.set(x, y, edge ? C.line : shade ? C.redDark : C.red);
+    }
+  }
+  f.rect(
+    cx - Math.round(rx * 0.55),
+    cy - Math.round(ry * 0.55),
+    cx - Math.round(rx * 0.55) + 1,
+    cy - Math.round(ry * 0.55),
+    C.redLight,
+  );
+  // Leaves and stem
+  const t = cy - ry;
+  f.rect(cx - 3, t, cx + 3, t, C.leaf);
+  f.set(cx - 2, t + 1, C.leaf);
+  f.set(cx + 2, t + 1, C.leaf);
+  f.set(cx - 4, t + 1, C.leafDark);
+  f.set(cx + 4, t + 1, C.leafDark);
+  f.set(cx, t - 1, C.leafDark);
+  f.set(cx, t - 2, C.leafDark);
+  f.set(cx + 1, t - 2, C.leaf);
+  // Cheeks
+  f.set(cx - 5, cy + 1, C.cheek);
+  f.set(cx + 4, cy + 1, C.cheek);
+  // Eyes
+  for (const [ex, side] of [
+    [cx - 3, -1],
+    [cx + 2, 1],
+  ]) {
+    const ey = cy - 1;
+    if (eyes === "open" || eyes === "left" || eyes === "right") {
+      f.rect(ex, ey - 1, ex + 1, ey, C.white);
+      const look =
+        eyes === "left" ? 0 : eyes === "right" ? 1 : side < 0 ? 1 : 0;
+      f.set(ex + look, ey, C.eye);
+    } else if (eyes === "wide") {
+      f.rect(ex, ey - 2, ex + 1, ey, C.white);
+      f.set(ex + (side < 0 ? 1 : 0), ey - 1, C.eye);
+    } else if (eyes === "happy") {
+      f.set(ex, ey, C.eye);
+      f.set(ex + 1, ey - 1, C.eye);
+      f.set(ex + 2 - (side > 0 ? 2 : 0), ey, C.eye);
+    } else {
+      f.rect(ex, ey, ex + 1, ey, C.eye); // closed
+    }
+  }
+  // Mouth
+  const my = cy + 2;
+  if (mouth === "smile") {
+    f.set(cx - 2, my, C.mouth);
+    f.rect(cx - 1, my + 1, cx, my + 1, C.mouth);
+    f.set(cx + 1, my, C.mouth);
+  } else if (mouth === "open") {
+    f.rect(cx - 1, my, cx, my + 2, C.mouth);
+    f.rect(cx - 1, my + 2, cx, my + 2, C.tongue);
+  } else if (mouth === "chomp") {
+    f.rect(cx - 3, my - 1, cx + 2, my + 2, C.mouth);
+    for (let x = cx - 3; x <= cx + 2; x += 2) f.set(x, my - 1, C.white); // teeth
+    f.rect(cx - 1, my + 2, cx, my + 2, C.tongue);
+  } else if (mouth === "flat") {
+    f.rect(cx - 1, my + 1, cx + 1, my + 1, C.mouth);
+  } else if (mouth === "tongue-left" || mouth === "tongue-right") {
+    f.rect(cx - 2, my, cx + 1, my, C.mouth);
+    const tx = mouth === "tongue-left" ? cx - 2 : cx + 1;
+    f.rect(tx, my + 1, tx, my + 2, C.tongue);
+  }
+  // Little arms
+  if (arms === "up") {
+    f.rect(cx - rx - 2, cy - 4, cx - rx - 1, cy - 3, C.red);
+    f.set(cx - rx - 2, cy - 5, C.line);
+    f.rect(cx + rx + 1, cy - 4, cx + rx + 2, cy - 3, C.red);
+    f.set(cx + rx + 2, cy - 5, C.line);
+  }
+}
+
+function sweat(f, x, y) {
+  f.set(x, y, C.sweat);
+  f.rect(x - 1, y + 1, x + 1, y + 2, C.sweat);
+  f.set(x, y + 3, C.sweat);
+}
+
+function zzz(f, x, y, size) {
+  // A pixel "z"
+  f.rect(x, y, x + size, y, C.zzz);
+  for (let i = 1; i < size; i++) f.set(x + size - i, y + i, C.zzz);
+  f.rect(x, y + size, x + size, y + size, C.zzz);
+}
+
+function shadow(f, cx, w) {
+  f.rect(cx - w, 30, cx + w, 30, "#00000040");
+}
+
+// ---------- The frames ----------
+const frames = [];
+const tags = [];
+function anim(name, list, direction = "forward") {
+  const from = frames.length;
+  for (const [draw, duration] of list) {
+    const f = new Frame();
+    draw(f);
+    frames.push({ f, duration });
+  }
+  tags.push({ name, from, to: frames.length - 1, direction });
+}
+
+const SIT = 12; // the tomato's centre when sitting on the lid
+const inBox = (lift, eyes) => (f) =>
+  box(f, lift, () => tomato(f, 16, 21, { eyes, mouth: "smile" }));
+
+anim("box", [[(f) => box(f), 1000]]);
+anim("idle", [
+  [inBox(1, "closed"), 1400],
+  [inBox(4, "left"), 900],
+  [inBox(4, "right"), 900],
+  [inBox(4, "closed"), 140],
+  [inBox(4, "open"), 700],
+  [inBox(2, "open"), 500],
+]);
+anim("peek", [
+  [inBox(3, "open"), 120],
+  [
+    (f) => box(f, 7, () => tomato(f, 16, 16, { eyes: "wide", mouth: "open" })),
+    140,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT - 2, { eyes: "happy", mouth: "open", arms: "up" });
+    },
+    260,
+  ],
+]);
+anim("sit", [
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT);
+    },
+    1600,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "closed" });
+    },
+    140,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT);
+    },
+    900,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT - 1, { eyes: "left" });
+    },
+    700,
+  ],
+]);
+anim("cheer", [
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "happy", mouth: "open", arms: "up" });
+    },
+    160,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT - 3, { eyes: "happy", mouth: "open", arms: "up" });
+    },
+    160,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "happy", mouth: "smile", arms: "up" });
+    },
+    160,
+  ],
+]);
+anim("nap", [
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT + 1, { eyes: "closed", mouth: "flat", ry: 5 });
+      zzz(f, 24, 4, 2);
+    },
+    700,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT + 1, { eyes: "closed", mouth: "flat", ry: 5 });
+      zzz(f, 24, 4, 2);
+      zzz(f, 27, 0, 3);
+    },
+    700,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT + 1, { eyes: "closed", mouth: "open", ry: 5 });
+      zzz(f, 27, 0, 3);
+    },
+    700,
+  ],
+]);
+anim("nervous", [
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "wide", mouth: "flat" });
+      sweat(f, 25, 3);
+    },
+    90,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 17, SIT, { eyes: "wide", mouth: "flat" });
+      sweat(f, 26, 4);
+    },
+    90,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 15, SIT, { eyes: "wide", mouth: "flat" });
+      sweat(f, 25, 5);
+    },
+    90,
+  ],
+]);
+anim("lick", [
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "happy", mouth: "tongue-right" });
+    },
+    220,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "happy", mouth: "tongue-left" });
+    },
+    220,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "happy", mouth: "tongue-right" });
+    },
+    220,
+  ],
+  [
+    (f) => {
+      box(f);
+      tomato(f, 16, SIT, { eyes: "happy", mouth: "smile" });
+    },
+    500,
+  ],
+]);
+// Without the box: hopping after the cursor, and biting it
+anim("hop", [
+  [
+    (f) => {
+      shadow(f, 16, 5);
+      tomato(f, 16, 24, { rx: 8, ry: 5, eyes: "wide", mouth: "tongue-right" });
+    },
+    110,
+  ],
+  [
+    (f) => {
+      shadow(f, 16, 3);
+      tomato(f, 16, 15, {
+        rx: 6,
+        ry: 7,
+        eyes: "wide",
+        mouth: "open",
+        arms: "up",
+      });
+    },
+    150,
+  ],
+  [
+    (f) => {
+      shadow(f, 16, 4);
+      tomato(f, 16, 21, { eyes: "wide", mouth: "tongue-left" });
+    },
+    110,
+  ],
+]);
+anim("chomp", [
+  [
+    (f) => {
+      shadow(f, 16, 5);
+      tomato(f, 16, 21, { eyes: "wide", mouth: "chomp" });
+    },
+    90,
+  ],
+  [
+    (f) => {
+      shadow(f, 16, 5);
+      tomato(f, 16, 22, { rx: 8, ry: 5, eyes: "closed", mouth: "flat" });
+    },
+    90,
+  ],
+  [
+    (f) => {
+      shadow(f, 16, 5);
+      tomato(f, 16, 21, { eyes: "wide", mouth: "chomp" });
+    },
+    90,
+  ],
+  [
+    (f) => {
+      shadow(f, 16, 5);
+      tomato(f, 16, 22, { rx: 8, ry: 5, eyes: "happy", mouth: "smile" });
+    },
+    400,
+  ],
+]);
+
+// ---------- Write the PNG and the JSON ----------
+const rows = Math.ceil(frames.length / COLUMNS);
+const width = COLUMNS * SIZE;
+const height = rows * SIZE;
+const rgba = Buffer.alloc(width * height * 4);
+const hex = (c) =>
+  [1, 3, 5, 7].map((i) =>
+    i < c.length ? parseInt(c.slice(i, i + 2), 16) : 255,
+  );
+frames.forEach(({ f }, i) => {
+  const ox = (i % COLUMNS) * SIZE;
+  const oy = Math.floor(i / COLUMNS) * SIZE;
+  for (const [key, color] of f.px) {
+    const [x, y] = key.split(",").map(Number);
+    hex(color).forEach(
+      (v, k) => (rgba[((oy + y) * width + ox + x) * 4 + k] = v),
+    );
+  }
+});
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (buf) => {
+  let c = 0xffffffff;
+  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+const chunk = (type, data) => {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+};
+const ihdr = Buffer.alloc(13);
+ihdr.writeUInt32BE(width, 0);
+ihdr.writeUInt32BE(height, 4);
+ihdr.set([8, 6, 0, 0, 0], 8); // 8-bit RGBA
+const raw = Buffer.concat(
+  Array.from({ length: height }, (_, y) =>
+    Buffer.concat([
+      Buffer.from([0]),
+      rgba.subarray(y * width * 4, (y + 1) * width * 4),
+    ]),
+  ),
+);
+const png = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  chunk("IHDR", ihdr),
+  chunk("IDAT", deflateSync(raw)),
+  chunk("IEND", Buffer.alloc(0)),
+]);
+
+const json = {
+  frames: frames.map(({ duration }, i) => ({
+    filename: `tomato ${i}.aseprite`,
+    frame: {
+      x: (i % COLUMNS) * SIZE,
+      y: Math.floor(i / COLUMNS) * SIZE,
+      w: SIZE,
+      h: SIZE,
+    },
+    rotated: false,
+    trimmed: false,
+    spriteSourceSize: { x: 0, y: 0, w: SIZE, h: SIZE },
+    sourceSize: { w: SIZE, h: SIZE },
+    duration,
+  })),
+  meta: {
+    app: "https://www.aseprite.org/",
+    version: "1.3",
+    image: "tomato.png",
+    format: "RGBA8888",
+    size: { w: width, h: height },
+    scale: "1",
+    frameTags: tags.map((t) => ({ ...t, color: "#000000ff" })),
+  },
+};
+
+const out = new URL("../src/lib/companion/", import.meta.url);
+writeFileSync(new URL("tomato.png", out), png);
+writeFileSync(
+  new URL("tomato.json", out),
+  JSON.stringify(json, null, 2) + "\n",
+);
+console.log(
+  `Drew ${frames.length} frames in ${tags.length} animations: ${tags.map((t) => t.name).join(", ")}`,
+);

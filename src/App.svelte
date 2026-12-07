@@ -12,9 +12,9 @@
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
-  import { calmMotion } from "$lib/settings.svelte";
+  import { calmMotion, settings } from "$lib/settings.svelte";
   import { streak } from "$lib/streak.svelte";
-  import { unlockAudio } from "$lib/sound";
+  import { ambient, unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
 
   $effect(() => timer.start());
@@ -25,6 +25,15 @@
     const id = setInterval(() => streak.check(), 60_000);
     return () => clearInterval(id);
   });
+
+  // The background sound plays while you focus (and in breaks, if chosen)
+  $effect(() => {
+    const { ambient: kind, ambientInBreaks } = settings.current;
+    const on =
+      timer.phase === "focus" || (ambientInBreaks && timer.phase === "break");
+    ambient.want(on && kind !== "none" ? kind : null);
+  });
+  $effect(() => ambient.setVolume(settings.current.ambientVolume));
 
   // A kind word from the streak (a freeze was used, or a fresh start)
   $effect(() => {

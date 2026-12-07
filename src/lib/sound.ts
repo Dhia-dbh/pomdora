@@ -1,7 +1,12 @@
 // ==========================================================
-// sound.ts: a soft chime, made with the Web Audio API.
-// No sound files needed.
+// sound.ts: plays the alarm and the background sound.
+// Every sound is made in the browser (see src/lib/audio): no files.
 // ==========================================================
+import { ALARMS, type AlarmKind, type AlarmSound } from "./audio/alarms";
+import { AMBIENTS, renderAmbient, type AmbientSound } from "./audio/ambient";
+import { settings } from "./settings.svelte";
+
+export { ALARMS, AMBIENTS, type AlarmSound, type AmbientSound };
 
 let audio: AudioContext | null = null;
 
@@ -15,28 +20,102 @@ export function unlockAudio(): void {
   }
 }
 
-/** Rising notes when a session ends, falling notes when a break ends. */
-export function chime(kind: "focus-end" | "break-end"): void {
+/** Volume sliders feel more natural when the level grows with the square. */
+const loudness = (volume: number) => volume * volume;
+
+/** Plays the chosen alarm sound once (or another one, to preview it). */
+export function chime(kind: AlarmKind, sound?: AlarmSound): void {
   if (!audio) return;
-  const notes = kind === "focus-end" ? [659, 784, 988] : [784, 659]; // frequencies in Hz
-  const start = audio.currentTime;
-
-  notes.forEach((frequency, i) => {
-    if (!audio) return;
-    const oscillator = audio.createOscillator(); // makes the tone
-    const gain = audio.createGain(); // controls the volume
-    const t = start + i * 0.18; // each note starts a little later
-
-    oscillator.type = "sine"; // the softest wave shape
-    oscillator.frequency.value = frequency;
-
-    // Volume: quickly up, then fade out over almost a second
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-
-    oscillator.connect(gain).connect(audio.destination); // tone → volume → speakers
-    oscillator.start(t);
-    oscillator.stop(t + 1);
-  });
+  const out = audio.createGain();
+  out.gain.value = loudness(settings.current.alarmVolume) * 2;
+  out.connect(audio.destination);
+  ALARMS[sound ?? settings.current.alarmSound].play(
+    audio,
+    out,
+    audio.currentTime + 0.02,
+    kind,
+  );
 }
+
+/** Plays one background sound at a time, fading in and out. */
+class Ambient {
+  #playing: {
+    kind: AmbientSound;
+    source: AudioBufferSourceNode;
+    gain: GainNode;
+  } | null = null;
+  #cache = new Map<AmbientSound, Promise<AudioBuffer>>();
+  #request = 0; // only the latest request may start playing
+  #previewTimer = 0;
+  #wanted: AmbientSound | null = null; // what the timer asked for
+
+  #buffer(kind: AmbientSound, rate: number): Promise<AudioBuffer> {
+    let buffer = this.#cache.get(kind);
+    if (!buffer) {
+      buffer = renderAmbient(kind, rate);
+      this.#cache.set(kind, buffer);
+    }
+    return buffer;
+  }
+
+  async #play(kind: AmbientSound | null): Promise<void> {
+    const request = ++this.#request;
+    if (this.#playing?.kind === kind) return;
+    this.#fadeOut();
+    if (!kind || !audio) return;
+    const ctx = audio;
+    const buffer = await this.#buffer(kind, ctx.sampleRate);
+    if (request !== this.#request) return; // something else was asked for meanwhile
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(
+      loudness(settings.current.ambientVolume),
+      now + 2,
+    );
+    source.connect(gain).connect(ctx.destination);
+    source.start();
+    this.#playing = { kind, source, gain };
+  }
+
+  #fadeOut(): void {
+    if (!this.#playing || !audio) return;
+    const { source, gain } = this.#playing;
+    const now = audio.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0, now + 1.2);
+    source.stop(now + 1.3);
+    this.#playing = null;
+  }
+
+  /** What should play now (null for silence). Called whenever it changes. */
+  want(kind: AmbientSound | null): void {
+    this.#wanted = kind;
+    if (!this.#previewTimer) void this.#play(kind);
+  }
+
+  /** Plays a sound for a few seconds, then goes back to what's wanted. */
+  preview(kind: AmbientSound): void {
+    clearTimeout(this.#previewTimer);
+    void this.#play(kind);
+    this.#previewTimer = window.setTimeout(() => {
+      this.#previewTimer = 0;
+      void this.#play(this.#wanted);
+    }, 5000);
+  }
+
+  setVolume(volume: number): void {
+    if (!this.#playing || !audio) return;
+    this.#playing.gain.gain.setTargetAtTime(
+      loudness(volume),
+      audio.currentTime,
+      0.1,
+    );
+  }
+}
+
+export const ambient = new Ambient();

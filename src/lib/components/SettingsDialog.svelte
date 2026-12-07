@@ -1,6 +1,7 @@
 <script lang="ts">
   import { settings } from "$lib/settings.svelte";
   import Choice from "./Choice.svelte";
+  import SoundSettings from "./SoundSettings.svelte";
   import Dialog from "./Dialog.svelte";
   import Stepper from "./Stepper.svelte";
   import Switch from "./Switch.svelte";
@@ -38,6 +39,9 @@
   >
     Add 5 extra minutes when focus ends
   </Switch>
+
+  <h3 class={section}>Sounds</h3>
+  <SoundSettings />
 
   <h3 class={section}>Streak</h3>
   <p class="py-2 font-semibold">Shortest session that keeps your streak</p>

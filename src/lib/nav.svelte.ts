@@ -5,7 +5,14 @@ import type { IconName } from "./components/Icon.svelte";
 import { ONLINE } from "./online/client";
 
 export type Panel =
-  "history" | "shop" | "rooms" | "boards" | "account" | "sounds" | "settings";
+  | "history"
+  | "shop"
+  | "rooms"
+  | "boards"
+  | "account"
+  | "sounds"
+  | "settings"
+  | "admin";
 
 export interface NavItem {
   id: Panel | "about";
@@ -28,6 +35,10 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "sounds", label: "Sounds", icon: "music" },
   { id: "settings", label: "Settings", icon: "gear" },
   { id: "about", label: "Why these limits?", icon: "info" },
+  // Only on the local dev server
+  ...(import.meta.env.DEV
+    ? [{ id: "admin", label: "Admin (dev)", icon: "wrench" } as const]
+    : []),
 ];
 
 class Nav {

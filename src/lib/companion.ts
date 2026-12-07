@@ -54,6 +54,11 @@ export const SAYINGS = {
   ],
   chew: ["Nom, nom, nom…", "*crunch crunch*", "Mmm… 😋"],
   home: ["Home sweet home! 📦", "Bullseye! 🎯", "Right back in my box!"],
+  // The page moved under a jump: knocked off balance, dizzy, then a jetpack
+  gust: ["Whoa, windy! 🌬️", "Who opened a window?!", "Wooaah!"],
+  dizzy: ["Seeing stars… 💫", "The room is spinning…", "Wobble, wobble… 😵‍💫"],
+  jet: "Jetpack, go! 🚀",
+  jetHome: ["Smooth landing! 😎", "Nailed it! 🚀", "Home, by air mail!"],
   hello: [
     "Hi! 👋",
     "I believe in you! ✨",
@@ -397,13 +402,16 @@ export function stepBody(
   b: Body,
   dt: number,
   world: World,
+  canChute = true, // false: knocked off balance, it just tumbles down
 ): { body: Body; landed: boolean; on: Surface | null } {
   let { x, y, vx, vy, chute } = b;
   const surfaces = world.surfaces ?? [];
   // Falling from high up? Out comes the parachute
   const below = surfaceBelow(surfaces, x, y);
   const ground = below ? surfaceY(below, x) : world.floor;
-  if (!chute && vy > 0 && ground - y > PHYSICS.chuteAbove) chute = true;
+  if (canChute && !chute && vy > 0 && ground - y > PHYSICS.chuteAbove) {
+    chute = true;
+  }
   if (chute) {
     const slow = Math.min(1, PHYSICS.chuteDrag * dt);
     vy += (PHYSICS.chuteSpeed - vy) * slow;
@@ -449,6 +457,27 @@ export function stepBody(
     }
   }
   return { body: { x, y, vx, vy, chute }, landed, on: landed ? on : null };
+}
+
+/** The jetpack flies this far above the box, then straight down into it. */
+export const JET_ABOVE = 60;
+
+/**
+ * One step of the jetpack flight home, at most `step` px: up to a point
+ * above the box (never lower than it already is), then down into it.
+ * `home` is where the box is now, so a page that moves is no problem.
+ */
+export function jetToward(
+  from: { x: number; y: number },
+  home: { x: number; y: number },
+  step: number,
+): { x: number; y: number } {
+  // Not over the box yet (or under it): first up above it
+  const above = Math.abs(home.x - from.x) > 2 || from.y > home.y;
+  const aim = above
+    ? { x: home.x, y: Math.min(from.y, home.y - JET_ABOVE) }
+    : home;
+  return approach(from, aim, step);
 }
 
 /**

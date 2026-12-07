@@ -149,6 +149,16 @@ function tomato(f, cx, cy, o = {}) {
     } else if (eyes === "wide") {
       f.rect(ex, ey - 2, ex + 1, ey, C.white);
       f.set(ex + (side < 0 ? 1 : 0), ey - 1, C.eye);
+    } else if (eyes === "woozy" || eyes === "woozy2") {
+      // Dizzy: one eye wide and rolling, the other half shut, in turns
+      const wide = (eyes === "woozy") === side < 0;
+      if (wide) {
+        f.rect(ex, ey - 2, ex + 1, ey, C.white);
+        f.set(ex + (eyes === "woozy" ? 1 : 0), ey - 2, C.eye);
+      } else {
+        f.set(ex, ey - 1, C.eye);
+        f.set(ex + 1, ey, C.eye);
+      }
     } else if (eyes === "happy") {
       f.set(ex, ey, C.eye);
       f.set(ex + 1, ey - 1, C.eye);
@@ -170,6 +180,11 @@ function tomato(f, cx, cy, o = {}) {
     f.rect(cx - 3, my - 1, cx + 2, my + 2, C.mouth);
     for (let x = cx - 3; x <= cx + 2; x += 2) f.set(x, my - 1, C.white); // teeth
     f.rect(cx - 1, my + 2, cx, my + 2, C.tongue);
+  } else if (mouth === "wobbly") {
+    f.set(cx - 2, my + 1, C.mouth);
+    f.set(cx - 1, my, C.mouth);
+    f.set(cx, my + 1, C.mouth);
+    f.set(cx + 1, my, C.mouth);
   } else if (mouth === "flat") {
     f.rect(cx - 1, my + 1, cx + 1, my + 1, C.mouth);
   } else if (mouth === "tongue-left" || mouth === "tongue-right") {
@@ -497,6 +512,60 @@ anim("float", [
     500,
   ],
   [(f) => tomato(f, 16, 22, { eyes: "happy", mouth: "open", arms: "up" }), 500],
+]);
+
+// Knocked off balance: dizzy on the ground (the stars are drawn by the app)
+anim("dizzy", [
+  [
+    (f) => {
+      shadow(f, 16, 5);
+      tomato(f, 15, 24, { eyes: "woozy", mouth: "wobbly" });
+    },
+    260,
+  ],
+  [
+    (f) => {
+      shadow(f, 16, 5);
+      tomato(f, 17, 24, { eyes: "woozy2", mouth: "wobbly" });
+    },
+    260,
+  ],
+]);
+
+// Flying home on a jetpack: two tanks behind it, flames flickering below
+function jetpack(f, cx, cy, flame) {
+  for (const x of [cx - 9, cx + 7]) {
+    f.rect(x, cy - 3, x + 2, cy + 3, "#9aa3b5");
+    f.rect(x + 2, cy - 3, x + 2, cy + 3, "#6b7384");
+    f.rect(x, cy - 4, x + 2, cy - 4, C.line);
+    f.rect(x - 1, cy - 3, x - 1, cy + 3, C.line);
+    f.rect(x + 3, cy - 3, x + 3, cy + 3, C.line);
+    f.rect(x, cy + 4, x + 2, cy + 4, C.line);
+    // The flame: long and short, in turns
+    f.rect(x, cy + 5, x + 2, cy + 5, "#ffd166");
+    f.set(x + 1, cy + 6, "#ff8a3d");
+    if (flame) {
+      f.rect(x, cy + 6, x + 2, cy + 6, "#ff8a3d");
+      f.set(x + 1, cy + 7, "#ff5a36");
+      f.set(x + 1, cy + 8, "#ff5a36");
+    }
+  }
+}
+anim("jet", [
+  [
+    (f) => {
+      jetpack(f, 16, 21, true);
+      tomato(f, 16, 20, { eyes: "happy", mouth: "open" });
+    },
+    90,
+  ],
+  [
+    (f) => {
+      jetpack(f, 16, 21, false);
+      tomato(f, 16, 20, { eyes: "happy", mouth: "open" });
+    },
+    90,
+  ],
 ]);
 
 // ---------- Box skins: the same frames, other colours ----------

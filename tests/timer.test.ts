@@ -7,6 +7,7 @@ import { history } from "$lib/history.svelte";
 import { plans } from "$lib/plans.svelte";
 import { DEFAULT_SETTINGS, settings } from "$lib/settings.svelte";
 import { chime } from "$lib/sound";
+import { streak } from "$lib/streak.svelte";
 import { Timer } from "$lib/timer.svelte";
 
 vi.mock("$lib/sound", () => ({ chime: vi.fn(), unlockAudio: vi.fn() }));
@@ -274,5 +275,35 @@ describe("Alarm and automatic settings", () => {
       ...DEFAULT_SETTINGS,
       autoBreak: true,
     });
+  });
+});
+
+describe("Streak", () => {
+  test("a finished session of the streak minimum counts for today", () => {
+    localStorage.clear();
+    settings.current = { ...DEFAULT_SETTINGS, streakMinimum: 25 };
+    const before = streak.length;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.startBreak();
+    expect(streak.todayCounts).toBe(true);
+    expect(streak.length).toBeGreaterThanOrEqual(Math.max(1, before));
+  });
+
+  test("a stopped session doesn't count", async () => {
+    vi.resetModules();
+    localStorage.clear();
+    const fresh = await import("$lib/streak.svelte");
+    fresh.streak.note({
+      id: "x",
+      start: Date.now(),
+      end: Date.now(),
+      plannedMin: 25,
+      workedMin: 20,
+      extraMin: 0,
+      pauses: 0,
+      outcome: "abandoned",
+    });
+    expect(fresh.streak.todayCounts).toBe(false);
   });
 });

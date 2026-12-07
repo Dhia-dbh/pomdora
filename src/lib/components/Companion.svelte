@@ -196,13 +196,19 @@
   >
     {#if mode === "home"}
       <Sprite
+        box={settings.current.companionBox}
+        hat={settings.current.companionHat}
         tag={oneShot ?? mood}
         once={!!oneShot}
         still={calmMotion()}
         onend={() => (oneShot = null)}
       />
     {:else}
-      <Sprite tag="box" />
+      <Sprite
+        box={settings.current.companionBox}
+        hat={settings.current.companionHat}
+        tag="box"
+      />
     {/if}
     <button
       type="button"
@@ -230,6 +236,8 @@
       aria-hidden="true"
     >
       <Sprite
+        box={settings.current.companionBox}
+        hat={settings.current.companionHat}
         tag={mode === "chomp" ? "chomp" : "hop"}
         flip={!facingLeft}
         once={mode === "chomp"}

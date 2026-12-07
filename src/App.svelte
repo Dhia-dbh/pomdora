@@ -141,6 +141,15 @@
     unlockAudio(); // browsers only allow sound after a click or key press
   }
 
+  // A double (or triple) click on something unselectable: the browser
+  // would select the nearest text it can find instead. Not here.
+  function onmousedown(event: MouseEvent): void {
+    const target = event.target as Element;
+    if (event.detail > 1 && getComputedStyle(target).userSelect === "none") {
+      event.preventDefault();
+    }
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     unlockAudio();
     if (event.key === "Tab") {
@@ -165,7 +174,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onpointerdown} />
+<svelte:window {onkeydown} {onpointerdown} {onmousedown} />
 <svelte:head><title>{title}</title></svelte:head>
 
 <!-- The first screen holds the whole app; scrolling only reveals the
@@ -220,9 +229,10 @@
   </a>
 </div>
 
+<!-- Reading, not clicking: this part can be selected and copied -->
 <div
   id="more"
-  class="mx-auto grid max-w-[46rem] gap-8 px-6 pt-4 in-data-[layout=dock]:pb-20 min-[720px]:in-data-[layout=rail]:pl-22"
+  class="mx-auto grid max-w-[46rem] gap-8 px-6 pt-4 select-text in-data-[layout=dock]:pb-20 min-[720px]:in-data-[layout=rail]:pl-22"
 >
   <WhyLimits bind:open={nav.whyOpen} />
   <HelpSection />

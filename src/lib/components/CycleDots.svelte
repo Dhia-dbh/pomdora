@@ -7,7 +7,7 @@
 </script>
 
 <div
-  class="mt-4 flex items-center gap-2 text-[0.85rem] text-muted"
+  class="mt-3 flex items-center gap-2 text-[0.82rem] text-muted"
   aria-label="Session {current} of {every} before the long break"
 >
   {#each { length: every }, i (i)}

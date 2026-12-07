@@ -2,7 +2,7 @@
   let { open = $bindable(false) }: { open?: boolean } = $props();
 </script>
 
-<details class="mt-8 border-t border-line pt-5" id="why" bind:open>
+<details class="pt-2" id="why" bind:open>
   <summary
     class="w-fit cursor-pointer rounded-md text-[1.05rem] font-extrabold focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus"
   >

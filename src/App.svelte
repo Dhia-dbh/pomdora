@@ -7,6 +7,8 @@
   import CycleDots from "$lib/components/CycleDots.svelte";
   import ExtendBox from "$lib/components/ExtendBox.svelte";
   import Footer from "$lib/components/Footer.svelte";
+  import HelpSection from "$lib/components/HelpSection.svelte";
+  import InfoStrip from "$lib/components/InfoStrip.svelte";
   import NavDock from "$lib/components/nav/NavDock.svelte";
   import NavRail from "$lib/components/nav/NavRail.svelte";
   import NicknamePrompt from "$lib/components/NicknamePrompt.svelte";
@@ -161,31 +163,24 @@
 <svelte:window {onkeydown} {onpointerdown} />
 <svelte:head><title>{title}</title></svelte:head>
 
+<!-- The first screen holds the whole app; scrolling only reveals the
+     extras (Q&A, help, about) -->
 <div
-  class="mx-auto max-w-[68rem] px-6 pt-5 pb-8 in-data-[layout=dock]:pb-28 min-[720px]:in-data-[layout=rail]:pl-22"
+  class="screen mx-auto flex h-dvh max-w-[68rem] flex-col px-4 pt-3 in-data-[layout=dock]:pb-20 min-[720px]:in-data-[layout=rail]:pl-22 sm:px-6"
   style:--accent={accent}
 >
   <TopBar />
   <RoomBar />
 
   <main
-    class="grid items-start gap-8 min-[861px]:grid-cols-[minmax(0,1fr)_21rem]"
+    class="grid min-h-0 flex-1 content-center items-center gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_19rem]"
   >
     <section class="flex flex-col items-center text-center">
-      <h1
-        class={[
-          "mb-6 text-lg font-semibold",
-          timer.phase === "paused" ? "text-muted" : "text-accent",
-        ]}
-      >
-        {timer.phaseLabel}
-      </h1>
-
       <ProgressRing />
       <CycleDots />
 
       <p
-        class="mt-6 mb-5 min-h-[3.1em] max-w-[26rem] text-lg font-semibold"
+        class="mt-2 mb-3 line-clamp-2 min-h-[2.8em] max-w-[26rem] text-[1.05rem] font-semibold"
         aria-live="polite"
       >
         {timer.message}
@@ -193,43 +188,61 @@
 
       <Controls />
 
-      {#if timer.phase === "focus-done"}
-        <BreakPicker onwhy={() => nav.go("about")} />
-      {/if}
-      {#if timer.showExtend}
-        <ExtendBox />
-      {/if}
+      <!-- A fixed slot, so these appearing never pushes anything around -->
+      <div class="mt-3 flex min-h-[3.75rem] items-start justify-center">
+        {#if timer.phase === "focus-done"}
+          <BreakPicker onwhy={() => nav.go("about")} />
+        {:else if timer.showExtend}
+          <ExtendBox />
+        {/if}
+      </div>
+
+      <div class="min-[900px]:hidden"><InfoStrip /></div>
     </section>
 
-    <aside class="grid gap-4">
+    <aside class="hidden content-center gap-3 min-[900px]:grid">
       <BudgetCard />
       <PlanCard />
       <TodayCard />
     </aside>
   </main>
 
-  <WhyLimits bind:open={nav.whyOpen} />
-  {#if timer.ringing}
-    <AlarmBar />
-  {/if}
-  <!-- Offered once, when the first session is running -->
-  {#if timer.phase === "focus" && desktop.shouldOffer}
-    <NotifyOffer />
-  {/if}
-  <Toaster />
-  <VotePrompt />
+  <a
+    href="#more"
+    class="mx-auto mb-2 hidden rounded-md px-2 text-[0.8rem] text-muted focus-ring hover:text-fg min-[900px]:in-data-[layout=drawer]:block min-[900px]:in-data-[layout=rail]:block"
+  >
+    Questions, help and about ↓
+  </a>
+</div>
 
-  <!-- The menu: a rail (a dock on small screens), a drawer, or a dock -->
-  {#if settings.current.layout === "rail"}
-    <NavRail />
-    <div class="min-[720px]:hidden"><NavDock /></div>
-  {:else if settings.current.layout === "dock"}
-    <NavDock />
-  {/if}
-  <Panels />
-  <Companion />
-  {#if askName}
-    <NicknamePrompt />
-  {/if}
+<div
+  id="more"
+  class="mx-auto grid max-w-[46rem] gap-8 px-6 pt-4 in-data-[layout=dock]:pb-20 min-[720px]:in-data-[layout=rail]:pl-22"
+>
+  <WhyLimits bind:open={nav.whyOpen} />
+  <HelpSection />
   <Footer />
 </div>
+
+{#if timer.ringing}
+  <AlarmBar />
+{/if}
+<!-- Offered once, when the first session is running -->
+{#if timer.phase === "focus" && desktop.shouldOffer}
+  <NotifyOffer />
+{/if}
+<Toaster />
+<VotePrompt />
+
+<!-- The menu: a rail (a button in the top bar on small screens), a
+     drawer, or a dock -->
+{#if settings.current.layout === "rail"}
+  <NavRail />
+{:else if settings.current.layout === "dock"}
+  <NavDock />
+{/if}
+<Panels />
+<Companion />
+{#if askName}
+  <NicknamePrompt />
+{/if}

@@ -45,6 +45,3 @@
     </Button>
   {/if}
 </div>
-<p class="mt-3.5 text-[0.85rem] text-muted">
-  Keyboard: <kbd>Space</kbd> start or pause, <kbd>R</kbd> reset
-</p>

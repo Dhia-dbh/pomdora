@@ -4,23 +4,26 @@
 // it stores *when* the phase ends, so background tabs stay accurate.
 // ==========================================================
 import {
-  BREAK_MAX,
-  BREAK_MIN,
+  BREAK_LIMITS,
   PAUSE_MAX_MINUTES,
   SHOW_EXTEND_BEFORE_END_MINUTES,
+  breakKindAfter,
   breakLength,
   extensionBudget,
   pauseBudget,
+  type BreakKind,
 } from "./budget";
 import {
+  BREAK_MESSAGES,
   BUTTON_LABELS,
   END_MESSAGES,
   EXTEND_MESSAGES,
   NO_BUDGET_MESSAGE,
+  phaseLabel,
 } from "./copy";
 import { MINUTE, pick } from "./format";
 import { history, type Outcome } from "./history.svelte";
-import { session } from "./settings.svelte";
+import { plans, type Plan } from "./plans.svelte";
 import { chime } from "./sound";
 
 export type Phase =
@@ -28,7 +31,7 @@ export type Phase =
 
 export class Timer {
   phase = $state<Phase>("idle");
-  message = $state("Pick a session length and press Start.");
+  message = $state("Pick a plan and press Start.");
   now = $state(Date.now()); // refreshed on every tick
   endTime = $state(0); // the moment (in ms) when the phase ends
   remainingMs = $state(0); // frozen time left while paused
@@ -37,13 +40,26 @@ export class Timer {
   extensionUsed = $state(0); // extra minutes used this session
   breakMinutes = $state(5); // the break the user will take
   recommendedBreak = $state(5);
+  breakKind = $state<BreakKind>("short");
   #extensionsCount = 0; // how often "+" was pressed this session
   #startedAt = 0; // when this focus session started
   #focusEndedAt = 0; // when its focus time (extra time included) ran out
 
   // ===== Values computed from the state =====
+  get plan(): Plan {
+    return plans.current;
+  }
   get sessionMinutes(): number {
-    return session.current;
+    return this.plan.focus;
+  }
+  get phaseLabel(): string {
+    return phaseLabel(this.phase, this.breakKind);
+  }
+  /** Where we are in the long-break cycle: 0 = no session done yet. */
+  get cycleDone(): number {
+    const every = this.plan.longEvery;
+    if (this.phase === "break" && this.breakKind === "long") return every;
+    return history.today.sessions % every;
   }
   get extraBudget(): number {
     return extensionBudget(this.sessionMinutes);
@@ -110,8 +126,10 @@ export class Timer {
     return this.phase === "focus" && this.pausesLeft <= 0;
   }
   get primaryLabel(): string {
-    if (this.phase === "focus-done")
-      return `Start ${this.breakMinutes}-min break`;
+    if (this.phase === "focus-done") {
+      const kind = this.breakKind === "long" ? "long break" : "break";
+      return `Start ${this.breakMinutes}-min ${kind}`;
+    }
     if (this.primaryDisabled) return "No pauses left";
     return BUTTON_LABELS[this.phase];
   }
@@ -155,11 +173,11 @@ export class Timer {
     this.message = "Focus. One thing at a time.";
   }
 
-  setSession(minutes: number): void {
+  setPlan(id: string): void {
     if (this.isRunning) return;
-    session.current = minutes;
+    plans.select(id);
     this.phase = "idle";
-    this.message = `${minutes} minutes it is. Press Start when you're ready.`;
+    this.message = `${this.plan.name}: ${this.plan.focus} minutes it is. Press Start when you're ready.`;
   }
 
   pause(): void {
@@ -212,7 +230,12 @@ export class Timer {
 
   finishFocus(): void {
     this.#focusEndedAt = this.endTime;
-    this.recommendedBreak = breakLength(this.workedMinutes);
+    const { focus, shortBreak, longBreak, longEvery } = this.plan;
+    this.breakKind = breakKindAfter(history.today.sessions, longEvery);
+    const planned = this.breakKind === "long" ? longBreak : shortBreak;
+    this.recommendedBreak = this.#clampBreak(
+      breakLength(planned, focus, this.workedMinutes),
+    );
     this.breakMinutes = this.recommendedBreak;
     this.phase = "focus-done";
     this.message = this.extraLeft > 0 ? pick(END_MESSAGES) : NO_BUDGET_MESSAGE;
@@ -223,7 +246,7 @@ export class Timer {
     this.#saveSession("full");
     this.phase = "break";
     this.endTime = this.#clock() + this.breakMinutes * MINUTE;
-    this.message = "Stand up, stretch, look out of a window.";
+    this.message = BREAK_MESSAGES[this.breakKind];
   }
 
   finishBreak(): void {
@@ -231,12 +254,14 @@ export class Timer {
     this.message = "Break's over. Ready for the next one?";
   }
 
+  #clampBreak(minutes: number): number {
+    const { min, max } = BREAK_LIMITS[this.breakKind];
+    return Math.min(max, Math.max(min, minutes));
+  }
+
   changeBreak(delta: number): void {
     if (this.phase !== "focus-done") return;
-    this.breakMinutes = Math.min(
-      BREAK_MAX,
-      Math.max(BREAK_MIN, this.breakMinutes + delta),
-    );
+    this.breakMinutes = this.#clampBreak(this.breakMinutes + delta);
   }
 
   /** The big button (and the Space key). */

@@ -1,7 +1,7 @@
 // ==========================================================
 // copy.ts: the words the app shows, kept in one place.
 // ==========================================================
-import { compareBreak } from "./budget";
+import { compareBreak, type BreakKind } from "./budget";
 import type { Phase } from "./timer.svelte";
 
 export const PHASE_LABELS: Record<Phase, string> = {
@@ -27,16 +27,30 @@ export const END_MESSAGES = [
   "That pixel can wait. Drink some water.",
   "Done is better than perfect. Break time.",
   "Step away from the keyboard. Slowly.",
+  "You showed up and did the work. That counts. 🌱",
 ];
 
-/** 1st, 2nd, 3rd+ extension get sassier messages. */
+/** 1st, 2nd, 3rd+ extension: friendly nudges towards the break. */
 export const EXTEND_MESSAGES = [
   "Okay, finish that thought. ✍️",
-  "Last stretch. You said 'one more step' a while ago.",
-  "This is really the last one. I'm watching. 👀",
+  "Last stretch. You've got this.",
+  "Final stretch. Wrap it up, then rest: you've earned it. 🌿",
 ];
 
-export const NO_BUDGET_MESSAGE = "Nope. It's good enough. Break time. ☕";
+export const NO_BUDGET_MESSAGE =
+  "You gave it your all. It's good enough. Break time. ☕";
+
+export const BREAK_MESSAGES: Record<BreakKind, string> = {
+  short: "Stand up, stretch, look out of a window.",
+  long: "Long break. You've earned it: go do something you enjoy. 🌿",
+};
+
+/** The heading above the timer. */
+export function phaseLabel(phase: Phase, breakKind: BreakKind): string {
+  return phase === "break" && breakKind === "long"
+    ? "Long break"
+    : PHASE_LABELS[phase];
+}
 
 export function breakHint(
   chosen: number,

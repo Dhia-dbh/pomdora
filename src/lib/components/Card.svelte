@@ -14,7 +14,11 @@
 {#if plain}
   {@render children()}
 {:else}
-  <section class="rounded-[16px] bg-surface p-4" aria-labelledby={id}>
+  <section
+    class="rounded-[16px] bg-surface p-4"
+    aria-labelledby={id}
+    data-perch
+  >
     <h2 {id} class="mb-2.5 text-[0.95rem] font-extrabold">{title}</h2>
     {@render children()}
   </section>

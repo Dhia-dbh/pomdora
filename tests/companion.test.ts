@@ -52,3 +52,28 @@ test("it asks for a nickname once, after a finished session, when it's quiet", a
   expect(shouldAskName({ ...base, phase: "focus" })).toBe(false);
   expect(shouldAskName({ ...base, phase: "break" })).toBe(true);
 });
+
+test("strolls go to the top of a card, or the floor, away from home", async () => {
+  const { pickPerch } = await import("$lib/companion");
+  const screen = { width: 1280, height: 720 };
+  const card = { left: 900, top: 200, width: 300 };
+  const always = (n: number) => () => n;
+  // random() = 0: the first spot, at the card's left edge (+ margin)
+  expect(pickPerch([card], { x: 600, y: 300 }, screen, always(0))).toEqual({
+    x: 940,
+    y: 200,
+  });
+  // random() just under 1: the floor
+  const floor = pickPerch([card], { x: 600, y: 300 }, screen, always(0.99));
+  expect(floor?.y).toBe(714);
+  // A card right next to home is skipped, and so are cards off screen
+  const near = { left: 560, top: 300, width: 100 };
+  const offscreen = { left: 100, top: 900, width: 300 };
+  const spot = pickPerch(
+    [near, offscreen],
+    { x: 600, y: 300 },
+    screen,
+    always(0),
+  );
+  expect(spot?.y).toBe(714);
+});

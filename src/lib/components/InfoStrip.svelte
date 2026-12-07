@@ -34,7 +34,7 @@
   };
 </script>
 
-<div class="grid w-full max-w-[28rem] grid-cols-3 gap-2">
+<div class="grid w-full max-w-[28rem] grid-cols-3 gap-2" data-perch>
   {#each tiles as tile (tile.id)}
     <button
       type="button"

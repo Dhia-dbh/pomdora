@@ -5,7 +5,10 @@
 //   node scripts/draw-companion.mjs
 //
 // Writes src/lib/companion/tomato.png and tomato.json (Aseprite's
-// "Array" export format, with one tag per animation). From here on, the
+// "Array" export format, with one tag per animation, and a "head" slice
+// marking the top of the tomato's head in every frame, where hats go).
+// Also writes the box skins (tomato-<skin>.png, same frames, other
+// colours) and hats.png / hats.json for the shop's cosmetics. From here on, the
 // PNG can be edited by hand in Aseprite, LibreSprite, Pixelorama or Piskel:
 // keep the 32 × 32 grid, 8 frames per row, and the JSON keeps working.
 // No packages needed: the PNG is written with Node's own zlib.
@@ -41,8 +44,13 @@ const C = {
 // ---------- A tiny canvas ----------
 class Frame {
   px = new Map(); // "x,y" -> colour
+  head = null; // the top of the tomato's head: where a hat sits
+  constructor(w = SIZE, h = SIZE) {
+    this.w = w;
+    this.h = h;
+  }
   set(x, y, color) {
-    if (x >= 0 && y >= 0 && x < SIZE && y < SIZE)
+    if (x >= 0 && y >= 0 && x < this.w && y < this.h)
       this.px.set(`${x},${y}`, color);
   }
   get(x, y) {
@@ -115,6 +123,7 @@ function tomato(f, cx, cy, o = {}) {
   );
   // Leaves and stem
   const t = cy - ry;
+  f.head = { x: cx, y: t - 1 };
   f.rect(cx - 3, t, cx + 3, t, C.leaf);
   f.set(cx - 2, t + 1, C.leaf);
   f.set(cx + 2, t + 1, C.leaf);
@@ -199,11 +208,7 @@ const frames = [];
 const tags = [];
 function anim(name, list, direction = "forward") {
   const from = frames.length;
-  for (const [draw, duration] of list) {
-    const f = new Frame();
-    draw(f);
-    frames.push({ f, duration });
-  }
+  for (const [draw, duration] of list) frames.push({ draw, duration });
   tags.push({ name, from, to: frames.length - 1, direction });
 }
 
@@ -431,25 +436,86 @@ anim("chomp", [
   ],
 ]);
 
-// ---------- Write the PNG and the JSON ----------
-const rows = Math.ceil(frames.length / COLUMNS);
-const width = COLUMNS * SIZE;
-const height = rows * SIZE;
-const rgba = Buffer.alloc(width * height * 4);
+// ---------- Box skins: the same frames, other colours ----------
+const SKINS = {
+  wood: {},
+  gold: {
+    wood: "#d9a530",
+    woodDark: "#a6761a",
+    woodLight: "#f2c14e",
+    gold: "#fff1b8",
+    goldDark: "#c9962a",
+  },
+  sea: {
+    wood: "#2f7f9e",
+    woodDark: "#1f5a73",
+    woodLight: "#4fa3c2",
+    gold: "#f2e3b3",
+    goldDark: "#c9b57a",
+  },
+  night: {
+    wood: "#3b3a78",
+    woodDark: "#2a2958",
+    woodLight: "#5856a8",
+    gold: "#ffe08a",
+    goldDark: "#c9a94f",
+  },
+};
+
+// ---------- Hats: drawn around their anchor, the bottom middle ----------
+const HAT_W = 16;
+const HAT_H = 12;
+const HATS = {
+  party(f) {
+    // A striped cone with a pompom
+    for (let row = 0; row < 8; row++) {
+      const half = Math.floor(row / 2);
+      for (let x = 8 - half; x <= 8 + half; x++)
+        f.set(x, 3 + row, row % 3 === 1 ? "#ffd166" : "#ff6f9f");
+      f.set(8 - half - 1, 3 + row, C.line);
+      f.set(8 + half + 1, 3 + row, C.line);
+    }
+    f.rect(5, 11, 11, 11, C.line);
+    f.rect(7, 1, 9, 2, C.white);
+  },
+  beanie(f) {
+    // A knitted hat with a bobble
+    for (let y = 5; y <= 10; y++) {
+      const inset = Math.max(0, 7 - y);
+      f.rect(3 + inset, y, 13 - inset, y, "#4b7bec");
+    }
+    f.rect(3, 9, 13, 11, "#2f5bc0");
+    for (let x = 4; x <= 12; x += 2) f.set(x, 10, "#6f97f0");
+    f.rect(7, 2, 9, 4, C.white);
+  },
+  flowers(f) {
+    // A ring of little flowers on a green band
+    f.rect(2, 10, 14, 11, C.leafDark);
+    for (const [x, color] of [
+      [3, C.white],
+      [6, "#ffd166"],
+      [9, "#ff8fa3"],
+      [12, C.white],
+    ]) {
+      f.rect(x - 1, 8, x + 1, 10, color);
+      f.set(x, 9, "#f2a33c");
+    }
+  },
+  crown(f) {
+    // A small gold crown with a ruby
+    f.rect(3, 7, 13, 11, C.gold);
+    for (const x of [3, 8, 13]) f.rect(x, 4, x, 6, C.gold);
+    f.rect(3, 11, 13, 11, C.goldDark);
+    f.rect(7, 8, 9, 9, "#e8463c");
+    for (const x of [3, 8, 13]) f.set(x, 3, "#fff1b8");
+  },
+};
+
+// ---------- Writing PNGs ----------
 const hex = (c) =>
   [1, 3, 5, 7].map((i) =>
     i < c.length ? parseInt(c.slice(i, i + 2), 16) : 255,
   );
-frames.forEach(({ f }, i) => {
-  const ox = (i % COLUMNS) * SIZE;
-  const oy = Math.floor(i / COLUMNS) * SIZE;
-  for (const [key, color] of f.px) {
-    const [x, y] = key.split(",").map(Number);
-    hex(color).forEach(
-      (v, k) => (rgba[((oy + y) * width + ox + x) * 4 + k] = v),
-    );
-  }
-});
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -469,57 +535,137 @@ const chunk = (type, data) => {
   crc.writeUInt32BE(crc32(body));
   return Buffer.concat([len, body, crc]);
 };
-const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(width, 0);
-ihdr.writeUInt32BE(height, 4);
-ihdr.set([8, 6, 0, 0, 0], 8); // 8-bit RGBA
-const raw = Buffer.concat(
-  Array.from({ length: height }, (_, y) =>
-    Buffer.concat([
-      Buffer.from([0]),
-      rgba.subarray(y * width * 4, (y + 1) * width * 4),
-    ]),
-  ),
-);
-const png = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  chunk("IHDR", ihdr),
-  chunk("IDAT", deflateSync(raw)),
-  chunk("IEND", Buffer.alloc(0)),
-]);
 
-const json = {
-  frames: frames.map(({ duration }, i) => ({
-    filename: `tomato ${i}.aseprite`,
-    frame: {
-      x: (i % COLUMNS) * SIZE,
-      y: Math.floor(i / COLUMNS) * SIZE,
-      w: SIZE,
-      h: SIZE,
-    },
-    rotated: false,
-    trimmed: false,
-    spriteSourceSize: { x: 0, y: 0, w: SIZE, h: SIZE },
-    sourceSize: { w: SIZE, h: SIZE },
-    duration,
-  })),
-  meta: {
-    app: "https://www.aseprite.org/",
-    version: "1.3",
-    image: "tomato.png",
-    format: "RGBA8888",
-    size: { w: width, h: height },
-    scale: "1",
-    frameTags: tags.map((t) => ({ ...t, color: "#000000ff" })),
-  },
-};
+/** Lays out frames in a grid and encodes them as an RGBA PNG. */
+function sheetPng(cells, columns) {
+  const { w, h } = cells[0];
+  const width = columns * w;
+  const height = Math.ceil(cells.length / columns) * h;
+  const rgba = Buffer.alloc(width * height * 4);
+  cells.forEach((f, i) => {
+    const ox = (i % columns) * w;
+    const oy = Math.floor(i / columns) * h;
+    for (const [key, color] of f.px) {
+      const [x, y] = key.split(",").map(Number);
+      hex(color).forEach(
+        (v, k) => (rgba[((oy + y) * width + ox + x) * 4 + k] = v),
+      );
+    }
+  });
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8); // 8-bit RGBA
+  const raw = Buffer.concat(
+    Array.from({ length: height }, (_, y) =>
+      Buffer.concat([
+        Buffer.from([0]),
+        rgba.subarray(y * width * 4, (y + 1) * width * 4),
+      ]),
+    ),
+  );
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+  return { png, width, height };
+}
 
+/** One frame entry in Aseprite's Array export format. */
+const asepriteFrame = (filename, x, y, w, h, duration) => ({
+  filename,
+  frame: { x, y, w, h },
+  rotated: false,
+  trimmed: false,
+  spriteSourceSize: { x: 0, y: 0, w, h },
+  sourceSize: { w, h },
+  duration,
+});
+
+const asepriteMeta = (image, width, height, extra) => ({
+  app: "https://www.aseprite.org/",
+  version: "1.3",
+  image,
+  format: "RGBA8888",
+  size: { w: width, h: height },
+  scale: "1",
+  ...extra,
+});
+
+// ---------- Write everything ----------
 const out = new URL("../src/lib/companion/", import.meta.url);
-writeFileSync(new URL("tomato.png", out), png);
+const base = { ...C };
+let rendered = [];
+for (const [skin, colors] of Object.entries(SKINS)) {
+  Object.assign(C, base, colors);
+  rendered = frames.map(({ draw }) => {
+    const f = new Frame();
+    draw(f);
+    return f;
+  });
+  const file = skin === "wood" ? "tomato.png" : `tomato-${skin}.png`;
+  writeFileSync(new URL(file, out), sheetPng(rendered, COLUMNS).png);
+}
+Object.assign(C, base);
+
+const { width, height } = sheetPng(rendered, COLUMNS);
+const json = {
+  frames: frames.map(({ duration }, i) =>
+    asepriteFrame(
+      `tomato ${i}.aseprite`,
+      (i % COLUMNS) * SIZE,
+      Math.floor(i / COLUMNS) * SIZE,
+      SIZE,
+      SIZE,
+      duration,
+    ),
+  ),
+  meta: asepriteMeta("tomato.png", width, height, {
+    frameTags: tags.map((t) => ({ ...t, color: "#000000ff" })),
+    // Where a hat sits in each frame (an empty box where there's no tomato)
+    slices: [
+      {
+        name: "head",
+        color: "#0000ffff",
+        keys: rendered.map((f, i) => ({
+          frame: i,
+          bounds: f.head
+            ? { ...f.head, w: 1, h: 1 }
+            : { x: 0, y: 0, w: 0, h: 0 },
+        })),
+      },
+    ],
+  }),
+};
 writeFileSync(
   new URL("tomato.json", out),
   JSON.stringify(json, null, 2) + "\n",
 );
+
+const hatCells = Object.values(HATS).map((draw) => {
+  const f = new Frame(HAT_W, HAT_H);
+  draw(f);
+  return f;
+});
+const hats = sheetPng(hatCells, hatCells.length);
+writeFileSync(new URL("hats.png", out), hats.png);
+writeFileSync(
+  new URL("hats.json", out),
+  JSON.stringify(
+    {
+      frames: Object.keys(HATS).map((name, i) =>
+        asepriteFrame(name, i * HAT_W, 0, HAT_W, HAT_H, 100),
+      ),
+      meta: asepriteMeta("hats.png", hats.width, hats.height, {}),
+    },
+    null,
+    2,
+  ) + "\n",
+);
+
 console.log(
-  `Drew ${frames.length} frames in ${tags.length} animations: ${tags.map((t) => t.name).join(", ")}`,
+  `Drew ${frames.length} frames in ${tags.length} animations (${tags.map((t) => t.name).join(", ")}), ` +
+    `${Object.keys(SKINS).length} box skins and ${hatCells.length} hats`,
 );

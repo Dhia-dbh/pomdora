@@ -66,3 +66,22 @@ export function approach(
   if (dist <= step) return { ...to };
   return { x: from.x + (dx / dist) * step, y: from.y + (dy / dist) * step };
 }
+
+/** Hats for the companion, sold in the shop. */
+export const HATS = {
+  party: { name: "Party hat", price: 80 },
+  beanie: { name: "Beanie", price: 100 },
+  flowers: { name: "Flower crown", price: 120 },
+  crown: { name: "Little crown", price: 150 },
+} as const;
+
+/** Colours for Pandora's box. Wood is free. */
+export const BOXES = {
+  wood: { name: "Wooden box", price: 0 },
+  sea: { name: "Sea box", price: 200 },
+  night: { name: "Starry box", price: 250 },
+  gold: { name: "Golden box", price: 400 },
+} as const;
+
+export type HatId = keyof typeof HATS;
+export type BoxId = keyof typeof BOXES;

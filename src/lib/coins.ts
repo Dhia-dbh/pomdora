@@ -49,3 +49,14 @@ export function sessionCoins(
     (finished && today.firstFinished ? FIRST_OF_DAY_BONUS : 0);
   return { focus, bonus };
 }
+
+/**
+ * Roughly how many minutes of focus earn `coins`, in sessions of the
+ * given length (each one pays its minutes plus the finish bonus).
+ *   (7, 25) -> 25   (8, 25) -> 50   (0, 25) -> 0
+ */
+export function focusToEarn(coins: number, sessionMinutes: number): number {
+  if (coins <= 0) return 0;
+  const perSession = Math.floor(sessionMinutes / 5) + FINISH_BONUS;
+  return Math.ceil(coins / perSession) * sessionMinutes;
+}

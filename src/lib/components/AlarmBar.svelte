@@ -10,14 +10,15 @@
 </script>
 
 <div
-  class="fixed inset-x-0 bottom-5 z-40 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center justify-center gap-2.5 rounded-full bg-fg py-2 ps-5 pe-2 text-bg shadow-2xl in-data-[layout=dock]:bottom-22"
+  class="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-[26px] bg-fg py-1.5 ps-4 pe-1.5 text-bg shadow-2xl in-data-[layout=dock]:bottom-22 sm:gap-2.5 sm:py-2 sm:ps-5 sm:pe-2"
   role="alert"
 >
-  <span class="font-extrabold">⏰ Time's up!</span>
+  <span class="font-extrabold whitespace-nowrap">⏰ Time's up!</span>
   {#if canExtend}
     {#each EXTEND_STEPS as minutes (minutes)}
       <Button
         variant="extra"
+        size="sm"
         disabled={minutes > timer.extraLeft}
         onclick={() => timer.extend(minutes)}
       >
@@ -25,5 +26,5 @@
       </Button>
     {/each}
   {/if}
-  <Button onclick={() => timer.stopAlarm()}>Stop</Button>
+  <Button size="sm" onclick={() => timer.stopAlarm()}>Stop</Button>
 </div>

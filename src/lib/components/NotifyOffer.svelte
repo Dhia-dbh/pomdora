@@ -6,7 +6,7 @@
 
 <!-- Asked before the browser's own prompt, with the full list up front -->
 <section
-  class="fixed bottom-5 left-5 z-40 max-w-[22rem] rounded-[20px] bg-surface p-5 shadow-2xl"
+  class="fixed bottom-5 left-5 z-40 max-w-[22rem] rounded-[20px] bg-surface p-5 shadow-2xl in-data-[layout=dock]:bottom-22 min-[720px]:in-data-[layout=rail]:left-21"
   aria-labelledby="notify-offer"
   transition:fly={{ y: 20, duration: 250 }}
 >

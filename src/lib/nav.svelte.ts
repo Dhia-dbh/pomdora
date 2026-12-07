@@ -1,0 +1,51 @@
+// ==========================================================
+// nav.svelte.ts: the sidebar's entries, and which panel is open.
+// ==========================================================
+import type { IconName } from "./components/Icon.svelte";
+
+export type Panel = "history" | "sounds" | "settings";
+
+export interface NavItem {
+  id: Panel | "about";
+  label: string;
+  icon: IconName;
+}
+
+/** The sidebar, top to bottom. Later features add their own entries. */
+export const NAV_ITEMS: NavItem[] = [
+  { id: "history", label: "History & streak", icon: "calendar" },
+  { id: "sounds", label: "Sounds", icon: "music" },
+  { id: "settings", label: "Settings", icon: "gear" },
+  { id: "about", label: "Why these limits?", icon: "info" },
+];
+
+class Nav {
+  /** The panel (dialog) on screen, if any. */
+  open = $state<Panel | null>(null);
+  /** The "Why these limits?" section at the bottom of the page. */
+  whyOpen = $state(false);
+
+  go(id: NavItem["id"]): void {
+    if (id === "about") {
+      this.whyOpen = true;
+      // Wait for the section to open, then bring it into view
+      requestAnimationFrame(() =>
+        document.getElementById("why")?.scrollIntoView({ behavior: "smooth" }),
+      );
+    } else {
+      this.open = id;
+    }
+  }
+
+  /** Whether a panel is open; closing it clears `open`. */
+  isOpen(panel: Panel): boolean {
+    return this.open === panel;
+  }
+
+  setOpen(panel: Panel, open: boolean): void {
+    if (open) this.open = panel;
+    else if (this.open === panel) this.open = null;
+  }
+}
+
+export const nav = new Nav();

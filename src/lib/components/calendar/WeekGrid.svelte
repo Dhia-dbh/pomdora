@@ -10,7 +10,7 @@
     byDay,
     selected = $bindable(),
   }: {
-    start: string; // the Monday
+    start: string; // the first day of the week
     byDay: Map<string, SessionRecord[]>;
     selected: string;
   } = $props();

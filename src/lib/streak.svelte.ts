@@ -41,7 +41,11 @@ class Streak {
     return saved.current.freezes;
   }
   get todayCounts(): boolean {
-    return saved.current.days.includes(dayKey());
+    return this.counts(dayKey());
+  }
+  /** A long enough session was finished that day. */
+  counts(day: string): boolean {
+    return saved.current.days.includes(day);
   }
   isFrozen(day: string): boolean {
     return saved.current.frozen.includes(day);

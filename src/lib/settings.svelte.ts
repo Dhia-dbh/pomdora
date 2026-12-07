@@ -23,6 +23,9 @@ export const DEFAULT_SETTINGS = {
   ambient: "none" as AmbientSound | "none",
   ambientVolume: 0.5,
   ambientInBreaks: false, // keep the background sound playing in breaks
+  // Desktop notifications, one switch each (see DESKTOP_NOTICES)
+  notify: { "focus-end": true, "break-end": true, "pause-ending": true },
+  notifyOffered: false, // the "only these notifications" card was answered
   motion: "system" as Motion,
 };
 

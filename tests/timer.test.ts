@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MINUTE } from "$lib/format";
 import { history } from "$lib/history.svelte";
 import { toasts } from "$lib/notify.svelte";
+import { wallet } from "$lib/wallet.svelte";
 import { plans } from "$lib/plans.svelte";
 import { DEFAULT_SETTINGS, settings } from "$lib/settings.svelte";
 import { chime } from "$lib/sound";
@@ -375,5 +376,48 @@ describe("Notifications", () => {
     wait(31 * 1000);
     wait(1000);
     expect(sent).toEqual([expect.objectContaining({ tag: "pause-ending" })]);
+  });
+});
+
+describe("Coins and the Good enough pass", () => {
+  test("a finished session earns coins", () => {
+    const before = wallet.balance;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.startBreak();
+    expect(wallet.balance).toBeGreaterThanOrEqual(before + 7); // 5 + finish bonus
+  });
+
+  test("the pass finishes the session early, in its last 20 %, for coins", () => {
+    wallet.earn(20, "test");
+    const before = wallet.balance;
+    timer.startFocus();
+    wait(15 * MINUTE);
+    expect(timer.canFinishEarly).toBe(false); // only 60 % done
+    expect(timer.finishEarly()).toBe(false);
+    wait(6 * MINUTE); // 84 %
+    expect(timer.canFinishEarly).toBe(true);
+    expect(timer.finishEarly()).toBe(true);
+    expect(timer.phase).toBe("focus-done");
+    expect(timer.workedMinutes).toBe(21);
+    timer.startBreak();
+    const saved = history.sessions.at(-1);
+    expect(saved).toMatchObject({
+      outcome: "early",
+      workedMin: 21,
+      plannedMin: 25,
+    });
+    expect(wallet.balance).toBe(
+      before - 15 + 4 + 2 + (history.today.sessions === 1 ? 5 : 0),
+    );
+  });
+
+  test("the pass needs 15 coins", () => {
+    const left = wallet.balance;
+    wallet.spend(left); // empty the wallet
+    timer.startFocus();
+    wait(22 * MINUTE);
+    expect(timer.finishEarly()).toBe(false);
+    expect(timer.phase).toBe("focus");
   });
 });

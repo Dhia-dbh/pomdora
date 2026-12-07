@@ -4,6 +4,7 @@
 import { prefersReducedMotion } from "svelte/motion";
 import type { AlarmSound } from "./audio/alarms";
 import type { AmbientSound } from "./audio/ambient";
+import type { BoxId, HatId } from "./companion";
 import type { Flavour } from "./cursor";
 import { persisted } from "./persisted.svelte";
 
@@ -33,6 +34,8 @@ export const DEFAULT_SETTINGS = {
   cursor: "classic" as Flavour,
   systemCursor: false, // use the computer's own cursor instead
   companion: true, // the tomato in the corner
+  companionHat: "" as HatId | "", // "" = no hat
+  companionBox: "wood" as BoxId,
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;

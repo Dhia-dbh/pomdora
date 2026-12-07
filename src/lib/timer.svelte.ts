@@ -21,12 +21,14 @@ import {
   NO_BUDGET_MESSAGE,
   phaseLabel,
 } from "./copy";
+import { PASS_FROM, PRICES } from "./coins";
 import { MINUTE, pick } from "./format";
 import { history, type Outcome } from "./history.svelte";
 import { notify } from "./notify.svelte";
 import { plans, type Plan } from "./plans.svelte";
 import { settings } from "./settings.svelte";
 import { streak } from "./streak.svelte";
+import { wallet } from "./wallet.svelte";
 import type { AlarmKind } from "./audio/alarms";
 import { chime } from "./sound";
 
@@ -56,6 +58,7 @@ export class Timer {
   #ringUntil = 0; // when the alarm stops by itself
   #nextChime = 0;
   #autoExtended = false; // the automatic +5 happens once per session
+  #finishedEarlyAt: number | null = null; // minutes worked, with the pass
   #pauseWarned = false; // "the pause ends in 30 s" was said
   #extensionsCount = 0; // how often "+" was pressed this session
   #startedAt = 0; // when this focus session started
@@ -90,7 +93,17 @@ export class Timer {
     return this.extraBudget - this.extensionUsed;
   }
   get workedMinutes(): number {
-    return this.sessionMinutes + this.extensionUsed;
+    return this.#finishedEarlyAt ?? this.sessionMinutes + this.extensionUsed;
+  }
+  /** How much of the planned session (extra time not counted) is done. */
+  get plannedDone(): number {
+    if (this.phase !== "focus") return 0;
+    const elapsed = this.workedMinutes * MINUTE - this.remaining;
+    return elapsed / (this.sessionMinutes * MINUTE);
+  }
+  /** The "Good enough pass" can be used in the last 20 % of the session. */
+  get canFinishEarly(): boolean {
+    return this.plannedDone >= PASS_FROM && this.plannedDone < 1;
   }
   get isRunning(): boolean {
     return (
@@ -157,6 +170,7 @@ export class Timer {
 
   #clearSession(): void {
     this.#autoExtended = false;
+    this.#finishedEarlyAt = null;
     this.pausesUsed = 0;
     this.extensionUsed = 0;
     this.#extensionsCount = 0;
@@ -182,6 +196,10 @@ export class Timer {
     };
     history.add(record);
     streak.note(record);
+    const firstFinished =
+      outcome !== "abandoned" && history.today.sessions === 1;
+    wallet.onSession(record, firstFinished);
+    wallet.onStreak(streak.length);
   }
 
   startFocus(): void {
@@ -243,11 +261,29 @@ export class Timer {
     if (this.phase === "focus" || this.phase === "paused") {
       this.#saveSession("abandoned");
     } else if (this.phase === "focus-done") {
-      this.#saveSession("full"); // finished, just no break
+      this.#saveSession(this.#outcome); // finished, just no break
     }
     this.#clearSession();
     this.phase = "idle";
     this.message = "Reset. Start again whenever you're ready.";
+  }
+
+  get #outcome(): Outcome {
+    return this.#finishedEarlyAt === null ? "full" : "early";
+  }
+
+  /**
+   * The "Good enough pass": ends the session now, in its last 20 %, for
+   * coins. It counts as finished; only the time worked is recorded.
+   */
+  finishEarly(): boolean {
+    if (!this.canFinishEarly || !wallet.spend(PRICES.pass)) return false;
+    const worked = this.workedMinutes * MINUTE - this.remaining;
+    this.#finishedEarlyAt = Math.floor(worked / MINUTE);
+    this.endTime = this.#clock();
+    this.finishFocus();
+    this.message = "Good enough! You finished early, and that's fine. 🌿";
+    return true;
   }
 
   finishFocus(): void {
@@ -265,7 +301,7 @@ export class Timer {
 
   startBreak(): void {
     if (this.phase !== "focus-done") return;
-    this.#saveSession("full");
+    this.#saveSession(this.#outcome);
     this.phase = "break";
     this.endTime = this.#clock() + this.breakMinutes * MINUTE;
     this.message = BREAK_MESSAGES[this.breakKind];

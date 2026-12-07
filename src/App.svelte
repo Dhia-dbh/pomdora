@@ -1,0 +1,114 @@
+<script lang="ts">
+  import BreakPicker from "$lib/components/BreakPicker.svelte";
+  import BudgetCard from "$lib/components/BudgetCard.svelte";
+  import Controls from "$lib/components/Controls.svelte";
+  import ExtendBox from "$lib/components/ExtendBox.svelte";
+  import Footer from "$lib/components/Footer.svelte";
+  import LengthCard from "$lib/components/LengthCard.svelte";
+  import ProgressRing from "$lib/components/ProgressRing.svelte";
+  import TodayCard from "$lib/components/TodayCard.svelte";
+  import TopBar from "$lib/components/TopBar.svelte";
+  import WhyLimits from "$lib/components/WhyLimits.svelte";
+  import { PHASE_LABELS } from "$lib/copy";
+  import { formatTime } from "$lib/format";
+  import { unlockAudio } from "$lib/sound";
+  import { timer } from "$lib/timer.svelte";
+
+  $effect(() => timer.start());
+
+  let whyOpen = $state(false);
+
+  const accent = $derived(
+    timer.phase === "break" || timer.phase === "break-done"
+      ? "var(--break)"
+      : timer.inOvertime
+        ? "var(--extra)"
+        : "var(--focus)",
+  );
+
+  const title = $derived(
+    timer.isRunning
+      ? `${formatTime(timer.remaining)} · ${PHASE_LABELS[timer.phase]} | Pomdora`
+      : "Pomdora",
+  );
+
+  // ===== Keyboard shortcuts: Space = big button, R = reset =====
+  // Is the user moving around with Tab (keyboard) or with the mouse?
+  let usingKeyboard = false;
+
+  function onpointerdown(): void {
+    usingKeyboard = false;
+    unlockAudio(); // browsers only allow sound after a click or key press
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    unlockAudio();
+    if (event.key === "Tab") {
+      usingKeyboard = true; // keyboard navigation: buttons handle Space themselves
+      return;
+    }
+    // Ignore held-down keys and combinations like Ctrl+R (reload)
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+
+    // A button reached with Tab: let it handle Space itself
+    const target = event.target as HTMLElement;
+    if (usingKeyboard && target.closest("button, a, input, textarea, summary"))
+      return;
+
+    if (event.code === "Space") {
+      event.preventDefault(); // no scrolling, and no "click" on a mouse-focused button
+      if (!timer.primaryDisabled) timer.primaryAction();
+    } else if (event.key.toLowerCase() === "r" && timer.isRunning) {
+      timer.reset();
+    }
+  }
+</script>
+
+<svelte:window {onkeydown} {onpointerdown} />
+<svelte:head><title>{title}</title></svelte:head>
+
+<div class="mx-auto max-w-[68rem] px-6 pt-5 pb-8" style:--accent={accent}>
+  <TopBar />
+
+  <main
+    class="grid items-start gap-8 min-[861px]:grid-cols-[minmax(0,1fr)_21rem]"
+  >
+    <section class="flex flex-col items-center text-center">
+      <h1
+        class={[
+          "mb-6 text-lg font-semibold",
+          timer.phase === "paused" ? "text-muted" : "text-accent",
+        ]}
+      >
+        {PHASE_LABELS[timer.phase]}
+      </h1>
+
+      <ProgressRing />
+
+      <p
+        class="mt-6 mb-5 min-h-[3.1em] max-w-[26rem] text-lg font-semibold"
+        aria-live="polite"
+      >
+        {timer.message}
+      </p>
+
+      <Controls />
+
+      {#if timer.phase === "focus-done"}
+        <BreakPicker onwhy={() => (whyOpen = true)} />
+      {/if}
+      {#if timer.showExtend}
+        <ExtendBox />
+      {/if}
+    </section>
+
+    <aside class="grid gap-4">
+      <BudgetCard />
+      <LengthCard />
+      <TodayCard />
+    </aside>
+  </main>
+
+  <WhyLimits bind:open={whyOpen} />
+  <Footer />
+</div>

@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/* ===== Colours, switched by data-theme on <html> ===== */
+[data-theme="dark"] {
+  --bg: #17162a;
+  --surface: #211f38;
+  --track: #2b2946;
+  --fg: #f4f1fa;
+  --muted: #a9a6c2;
+  --line: #34314f;
+  --focus: #ff8a5b; /* coral = focus */
+  --break: #7dd3a8; /* mint = break */
+  --extra: #ffd166; /* amber = extra time */
+  --on-color: #17162a;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f6f4fb;
+  --surface: #ffffff;
+  --track: #e7e3f1;
+  --fg: #1d1b2f;
+  --muted: #5f5b7a;
+  --line: #e1ddee;
+  --focus: #d9542a; /* darker coral, readable on white */
+  --break: #23875c;
+  --extra: #b07800;
+  --on-color: #ffffff;
+  color-scheme: light;
+}
+
+/* Expose the colours as utilities: bg-surface, text-muted, border-line... */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-track: var(--track);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-focus: var(--focus);
+  --color-break: var(--break);
+  --color-extra: var(--extra);
+  --color-on-color: var(--on-color);
+  /* The current colour: coral, mint during breaks, amber in extra time */
+  --color-accent: var(--accent);
+  --font-sans: "Manrope", "Segoe UI", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.55;
+    transition:
+      background-color 0.3s ease,
+      color 0.3s ease;
+  }
+
+  kbd {
+    padding: 0.1rem 0.4rem;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px; /* looks like a key */
+    border-radius: 6px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--fg);
+  }
+}
+
+@utility link {
+  color: var(--focus);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+}

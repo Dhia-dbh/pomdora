@@ -1,6 +1,7 @@
 // ==========================================================
-// storage.ts: today's stats, saved in localStorage.
+// stats.svelte.ts: today's numbers, saved in localStorage.
 // ==========================================================
+import { persisted } from "./persisted.svelte";
 
 /** The numbers we keep for one day. */
 export interface DayStats {
@@ -11,7 +12,7 @@ export interface DayStats {
   pauses: number;
 }
 
-const STATS_KEY = "pomdora:stats";
+export type StatKey = Exclude<keyof DayStats, "date">;
 
 /** Today's date in the user's own time zone, as YYYY-MM-DD. */
 export function todayKey(now: Date = new Date()): string {
@@ -31,22 +32,18 @@ function emptyStats(): DayStats {
   };
 }
 
-/** Loads today's stats. A new day starts with fresh numbers. */
-export function loadStats(): DayStats {
-  try {
-    const raw = localStorage.getItem(STATS_KEY);
-    if (!raw) return emptyStats();
-    const saved = JSON.parse(raw) as DayStats;
-    return saved.date === todayKey() ? saved : emptyStats();
-  } catch {
-    return emptyStats(); // storage blocked or data broken: start fresh
-  }
-}
+const saved = persisted<DayStats>("pomdora:stats", emptyStats());
 
-export function saveStats(stats: DayStats): void {
-  try {
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-  } catch {
-    // storage blocked: the app still works, it just won't remember
-  }
-}
+export const stats = {
+  /** Today's numbers. Past midnight, a new day starts from zero. */
+  get today(): DayStats {
+    const current = saved.current;
+    return current?.date === todayKey() ? current : emptyStats();
+  },
+
+  /** Adds to one of today's numbers and saves right away. */
+  add(key: StatKey, amount: number): void {
+    const today = stats.today;
+    saved.current = { ...today, [key]: today[key] + amount };
+  },
+};

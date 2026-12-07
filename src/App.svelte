@@ -19,6 +19,7 @@
   import ProgressRing from "$lib/components/ProgressRing.svelte";
   import Toaster from "$lib/components/Toaster.svelte";
   import TodayCard from "$lib/components/TodayCard.svelte";
+  import WeekStrip from "$lib/components/WeekStrip.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
@@ -204,6 +205,7 @@
     </section>
 
     <aside class="hidden content-center gap-3 min-[900px]:grid">
+      <WeekStrip />
       <BudgetCard />
       <PlanCard />
       <TodayCard />

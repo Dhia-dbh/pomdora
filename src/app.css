@@ -11,6 +11,7 @@
   --focus: #ff8a5b; /* coral = focus */
   --break: #7dd3a8; /* mint = break */
   --extra: #ffd166; /* amber = extra time */
+  --ice: #8ecae6; /* ice blue = paused or frozen */
   --on-color: #17162a;
   color-scheme: dark;
 }
@@ -25,6 +26,7 @@
   --focus: #d9542a; /* darker coral, readable on white */
   --break: #23875c;
   --extra: #b07800;
+  --ice: #2f7fae;
   --on-color: #ffffff;
   color-scheme: light;
 }
@@ -40,6 +42,7 @@
   --color-focus: var(--focus);
   --color-break: var(--break);
   --color-extra: var(--extra);
+  --color-ice: var(--ice);
   --color-on-color: var(--on-color);
   /* The current colour: coral, mint during breaks, amber in extra time */
   --color-accent: var(--accent);

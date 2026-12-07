@@ -3,8 +3,8 @@
 // ==========================================================
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MINUTE } from "$lib/format";
+import { history } from "$lib/history.svelte";
 import { session } from "$lib/settings.svelte";
-import { stats } from "$lib/stats.svelte";
 import { Timer } from "$lib/timer.svelte";
 
 vi.mock("$lib/sound", () => ({ chime: vi.fn(), unlockAudio: vi.fn() }));
@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 7, 9, 0));
   localStorage.clear();
+  history.sessions = [];
   session.current = 25;
   timer = new Timer();
 });
@@ -48,7 +49,7 @@ describe("Timer", () => {
     expect(timer.phase).toBe("focus");
     expect(timer.primaryDisabled).toBe(true);
     expect(timer.primaryLabel).toBe("No pauses left");
-    expect(stats.today.pauses).toBe(1);
+    expect(timer.pausesUsed).toBe(1);
   });
 
   test("a pause freezes the time and resumes by itself after 3 minutes", () => {
@@ -69,7 +70,6 @@ describe("Timer", () => {
     expect(timer.remaining).toBe(35 * MINUTE);
     timer.extend(5); // nothing left
     expect(timer.extensionUsed).toBe(10);
-    expect(stats.today.extensionMinutes).toBe(10);
   });
 
   test("extends after the session has ended, starting from now", () => {
@@ -96,14 +96,54 @@ describe("Timer", () => {
     expect(timer.breakMinutes).toBe(3);
   });
 
-  test("starting the break records the session in today's stats", () => {
+  test("starting the break saves the session to the history", () => {
+    timer.startFocus();
+    wait(5 * MINUTE);
+    timer.pause();
+    wait(1 * MINUTE);
+    timer.resume();
+    timer.extend(5);
+    wait(25 * MINUTE);
+    timer.primaryAction(); // "Start 6-min break"
+    expect(timer.phase).toBe("break");
+    expect(history.sessions).toHaveLength(1);
+    expect(history.sessions[0]).toMatchObject({
+      start: new Date(2026, 11, 7, 9, 0).getTime(),
+      end: new Date(2026, 11, 7, 9, 31).getTime(), // 30 min of work + 1 min paused
+      plannedMin: 25,
+      workedMin: 30,
+      extraMin: 5,
+      pauses: 1,
+      outcome: "full",
+    });
+    expect(history.today).toMatchObject({ sessions: 1, focusMinutes: 30 });
+    wait(6 * MINUTE);
+    expect(timer.phase).toBe("break-done");
+  });
+
+  test("a reset during focus saves the time worked as abandoned", () => {
+    timer.startFocus();
+    wait(12.5 * MINUTE);
+    timer.reset();
+    expect(history.sessions[0]).toMatchObject({
+      workedMin: 12,
+      outcome: "abandoned",
+    });
+    expect(history.today).toMatchObject({ sessions: 0, focusMinutes: 12 });
+  });
+
+  test("a reset in the first minute saves nothing", () => {
+    timer.startFocus();
+    wait(30 * 1000);
+    timer.reset();
+    expect(history.sessions).toHaveLength(0);
+  });
+
+  test("a reset after the session ended still counts it", () => {
     timer.startFocus();
     wait(25 * MINUTE);
-    timer.primaryAction(); // "Start 5-min break"
-    expect(timer.phase).toBe("break");
-    expect(stats.today).toMatchObject({ sessions: 1, focusMinutes: 25 });
-    wait(5 * MINUTE);
-    expect(timer.phase).toBe("break-done");
+    timer.reset();
+    expect(history.today.sessions).toBe(1);
   });
 
   test("can't change the session length while a session runs", () => {

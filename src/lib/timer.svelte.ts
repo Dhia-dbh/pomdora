@@ -19,9 +19,9 @@ import {
   NO_BUDGET_MESSAGE,
 } from "./copy";
 import { MINUTE, pick } from "./format";
+import { history, type Outcome } from "./history.svelte";
 import { session } from "./settings.svelte";
 import { chime } from "./sound";
-import { stats } from "./stats.svelte";
 
 export type Phase =
   "idle" | "focus" | "paused" | "focus-done" | "break" | "break-done";
@@ -38,6 +38,8 @@ export class Timer {
   breakMinutes = $state(5); // the break the user will take
   recommendedBreak = $state(5);
   #extensionsCount = 0; // how often "+" was pressed this session
+  #startedAt = 0; // when this focus session started
+  #focusEndedAt = 0; // when its focus time (extra time included) ran out
 
   // ===== Values computed from the state =====
   get sessionMinutes(): number {
@@ -125,10 +127,31 @@ export class Timer {
     this.#extensionsCount = 0;
   }
 
+  /** Saves the session that is ending to the history. */
+  #saveSession(outcome: Outcome): void {
+    const now = this.#clock();
+    const workedMin =
+      outcome === "abandoned"
+        ? Math.floor((this.workedMinutes * MINUTE - this.remaining) / MINUTE)
+        : this.workedMinutes;
+    if (workedMin < 1) return; // reset straight away: nothing to remember
+    history.add({
+      id: crypto.randomUUID(),
+      start: this.#startedAt,
+      end: outcome === "abandoned" ? now : this.#focusEndedAt,
+      plannedMin: this.sessionMinutes,
+      workedMin,
+      extraMin: this.extensionUsed,
+      pauses: this.pausesUsed,
+      outcome,
+    });
+  }
+
   startFocus(): void {
     this.#clearSession();
     this.phase = "focus";
-    this.endTime = this.#clock() + this.sessionMinutes * MINUTE;
+    this.#startedAt = this.#clock();
+    this.endTime = this.#startedAt + this.sessionMinutes * MINUTE;
     this.message = "Focus. One thing at a time.";
   }
 
@@ -145,7 +168,6 @@ export class Timer {
     this.remainingMs = this.endTime - now;
     this.pauseEndsAt = now + PAUSE_MAX_MINUTES * MINUTE;
     this.pausesUsed++;
-    stats.add("pauses", 1);
     this.phase = "paused";
     this.message = `Paused. The timer continues in ${PAUSE_MAX_MINUTES} minutes either way.`;
   }
@@ -174,17 +196,22 @@ export class Timer {
         Math.min(this.#extensionsCount, EXTEND_MESSAGES.length - 1)
       ];
     this.extensionUsed += minutes;
-    stats.add("extensionMinutes", minutes);
     this.#extensionsCount++;
   }
 
   reset(): void {
+    if (this.phase === "focus" || this.phase === "paused") {
+      this.#saveSession("abandoned");
+    } else if (this.phase === "focus-done") {
+      this.#saveSession("full"); // finished, just no break
+    }
     this.#clearSession();
     this.phase = "idle";
     this.message = "Reset. Start again whenever you're ready.";
   }
 
   finishFocus(): void {
+    this.#focusEndedAt = this.endTime;
     this.recommendedBreak = breakLength(this.workedMinutes);
     this.breakMinutes = this.recommendedBreak;
     this.phase = "focus-done";
@@ -193,8 +220,7 @@ export class Timer {
 
   startBreak(): void {
     if (this.phase !== "focus-done") return;
-    stats.add("sessions", 1);
-    stats.add("focusMinutes", this.workedMinutes);
+    this.#saveSession("full");
     this.phase = "break";
     this.endTime = this.#clock() + this.breakMinutes * MINUTE;
     this.message = "Stand up, stretch, look out of a window.";

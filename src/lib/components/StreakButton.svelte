@@ -1,9 +1,7 @@
 <script lang="ts">
-  import CalendarDialog from "./calendar/CalendarDialog.svelte";
   import { streak } from "$lib/streak.svelte";
+  import { nav } from "$lib/nav.svelte";
   import Icon from "./Icon.svelte";
-
-  let open = $state(false);
 </script>
 
 <button
@@ -14,10 +12,8 @@
   ]}
   aria-label="Streak: {streak.length} days. Open your history"
   aria-haspopup="dialog"
-  onclick={() => (open = true)}
+  onclick={() => nav.go("history")}
 >
   <Icon name="flame" class={streak.length > 0 ? "text-focus" : ""} />
   {streak.length}
 </button>
-
-<CalendarDialog bind:open />

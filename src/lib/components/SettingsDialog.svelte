@@ -62,6 +62,15 @@
   <p class="pt-2 font-semibold">Theme</p>
   <ThemePicker />
   <Choice
+    label="Menu"
+    bind:value={s.layout}
+    options={[
+      ["rail", "Side rail"],
+      ["drawer", "Drawer"],
+      ["dock", "Dock"],
+    ]}
+  />
+  <Choice
     label="Animations"
     bind:value={s.motion}
     options={[

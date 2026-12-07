@@ -10,7 +10,7 @@
 </script>
 
 <div
-  class="fixed inset-x-0 bottom-5 z-40 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center justify-center gap-2.5 rounded-full bg-fg py-2 ps-5 pe-2 text-bg shadow-2xl"
+  class="fixed inset-x-0 bottom-5 z-40 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center justify-center gap-2.5 rounded-full bg-fg py-2 ps-5 pe-2 text-bg shadow-2xl in-data-[layout=dock]:bottom-22"
   role="alert"
 >
   <span class="font-extrabold">⏰ Time's up!</span>

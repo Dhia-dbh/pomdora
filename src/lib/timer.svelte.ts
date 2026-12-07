@@ -26,12 +26,11 @@ import { history, type Outcome } from "./history.svelte";
 import { plans, type Plan } from "./plans.svelte";
 import { settings } from "./settings.svelte";
 import { streak } from "./streak.svelte";
+import type { AlarmKind } from "./audio/alarms";
 import { chime } from "./sound";
 
 /** While the alarm rings, it chimes again this often. */
 const CHIME_EVERY_MS = 2500;
-
-type AlarmKind = "focus-end" | "break-end";
 
 export type Phase =
   "idle" | "focus" | "paused" | "focus-done" | "break" | "break-done";

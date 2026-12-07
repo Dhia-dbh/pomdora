@@ -2,6 +2,8 @@
 // settings.svelte.ts: the user's choices, remembered between visits.
 // ==========================================================
 import { prefersReducedMotion } from "svelte/motion";
+import type { AlarmSound } from "./audio/alarms";
+import type { AmbientSound } from "./audio/ambient";
 import { persisted } from "./persisted.svelte";
 
 /** The minutes one "+" button adds. */
@@ -16,6 +18,11 @@ export const DEFAULT_SETTINGS = {
   autoFocus: false, // start the next session when the break ends
   autoExtend: false, // add 5 extra minutes once, when focus ends
   streakMinimum: 25, // the shortest session that keeps a streak going
+  alarmSound: "chime" as AlarmSound,
+  alarmVolume: 0.7, // 0 to 1
+  ambient: "none" as AmbientSound | "none",
+  ambientVolume: 0.5,
+  ambientInBreaks: false, // keep the background sound playing in breaks
   motion: "system" as Motion,
 };
 

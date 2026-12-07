@@ -25,21 +25,23 @@ Decided on 2026-12-07. Use this as the starting point for planning changes.
 
 ## Chosen dev kit
 
-| Need | Choice |
-|---|---|
-| Framework | Svelte 5 |
-| Build and dev server | Vite |
-| Language | TypeScript |
-| Styling | Tailwind CSS v4 (themes through CSS variables) |
-| Sidebar, dialogs, menus | shadcn-svelte |
-| State and session history | Svelte runes + `PersistedState` from `runed` (localStorage) |
-| Motion | Built-in `svelte/transition`, `svelte/animate`, `svelte/motion` (`Spring`, `Tween`) |
-| Sounds | Howler |
-| Notifications and offline | Browser Notification API + `vite-plugin-pwa` |
-| Tests | Vitest (port the existing `tests/budget.test.js`) |
-| Deploy | GitHub Pages |
+| Need                    | Choice                                                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework               | Svelte 5                                                                                                                                |
+| Build and dev server    | Vite                                                                                                                                    |
+| Language                | TypeScript                                                                                                                              |
+| Styling                 | Tailwind CSS v4 (themes through CSS variables)                                                                                          |
+| Sidebar, dialogs, menus | shadcn-svelte                                                                                                                           |
+| State and settings      | Svelte runes + `PersistedState` from `runed` (localStorage)                                                                             |
+| Session history         | IndexedDB through `idb-keyval`                                                                                                          |
+| Motion                  | Built-in `svelte/transition`, `svelte/animate`, `svelte/motion` (`Spring`, `Tween`). Every animation respects `prefers-reduced-motion`. |
+| Sounds                  | Web Audio API: every sound is generated in the browser, no audio files                                                                  |
+| Notifications           | Browser Notification API                                                                                                                |
+| Tests                   | Vitest (port the existing `tests/budget.test.js`)                                                                                       |
+| Deploy                  | GitHub Pages                                                                                                                            |
+| Backend (phase 2)       | Supabase (auth, database, realtime rooms), to confirm                                                                                   |
 
-Not chosen: React (heavier and more boilerplate), Vue (fine, but not needed), Rive or Lottie for the companion.
+Not chosen: React (heavier and more boilerplate), Vue (fine, but not needed), Rive or Lottie for the companion, Howler (recorded sound files would need licensing and slow the first load).
 
 ## Companion
 
@@ -49,16 +51,9 @@ Not chosen: React (heavier and more boilerplate), Vue (fine, but not needed), Ri
 - Character idea: a tomato living in Pandora's box. Peeks out at session start, sits on the lid while you focus, cheers at the end, naps during breaks, gets nervous when the extra-time budget runs low.
 - Optional and subtle. Respect `prefers-reduced-motion`.
 
-## Features to discuss
+## Features
 
-- History of past sessions
-- Visual themes
-- Interactivity and motion
-- Sounds
-- Notifications
-- Pixel art companion
-- Cursor and click effects
-- Sidebar
+The full spec, build order and open questions are in [FEATURES.md](FEATURES.md).
 
 ## Migration plan
 

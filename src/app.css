@@ -219,3 +219,12 @@
     --chrome: 22rem; /* the three tiles live under the buttons */
   }
 }
+/* The dock takes some of the height at the bottom */
+[data-layout="dock"] .screen {
+  --chrome: 23.5rem;
+}
+@media (max-width: 899px) {
+  [data-layout="dock"] .screen {
+    --chrome: 27rem;
+  }
+}

@@ -85,3 +85,33 @@ export const BOXES = {
 
 export type HatId = keyof typeof HATS;
 export type BoxId = keyof typeof BOXES;
+
+export const NICKNAME_MAX = 24;
+
+/** "You did it! 🎉" + "Sam" -> "You did it, Sam! 🎉" (name before the first ! . or ?). */
+export function withName(line: string, name: string): string {
+  if (!name) return line;
+  const at = line.search(/[!.?]/);
+  return at < 0
+    ? `${line}, ${name}`
+    : `${line.slice(0, at)}, ${name}${line.slice(at)}`;
+}
+
+/**
+ * When to ask for a nickname: once, after the first finished session,
+ * when the alarm has gone quiet.
+ */
+export function shouldAskName(o: {
+  asked: boolean;
+  finishedSessions: number;
+  ringing: boolean;
+  phase: Phase;
+}): boolean {
+  return (
+    !o.asked &&
+    o.finishedSessions > 0 &&
+    !o.ringing &&
+    o.phase !== "focus" &&
+    o.phase !== "paused"
+  );
+}

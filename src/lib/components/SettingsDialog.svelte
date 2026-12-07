@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { NICKNAME_MAX } from "$lib/companion";
   import { settings } from "$lib/settings.svelte";
   import Choice from "./Choice.svelte";
   import CursorPicker from "./CursorPicker.svelte";
@@ -18,6 +19,17 @@
 </script>
 
 <Dialog bind:open title="Settings">
+  <h3 class={section}>Profile</h3>
+  <label class="grid gap-1 py-2 font-semibold">
+    What the companion calls you
+    <input
+      class="rounded-[10px] border-[1.5px] border-line bg-bg px-3 py-2 font-semibold focus-ring"
+      maxlength={NICKNAME_MAX}
+      placeholder="Your name"
+      bind:value={s.nickname}
+    />
+  </label>
+
   <h3 class={section}>Alarm</h3>
   <Choice
     label="The alarm rings for"

@@ -30,7 +30,7 @@
 
   const button = $derived([
     "cursor-pointer rounded-full border-[1.5px] font-extrabold focus-ring disabled:cursor-not-allowed disabled:opacity-35",
-    compact ? "size-8 text-[1.05rem]" : "size-[2.6rem] text-[1.3rem]",
+    compact ? "size-9 text-[1.05rem]" : "size-[2.6rem] text-[1.3rem]",
     tone === "break" ? "border-break text-break" : "border-focus text-focus",
   ]);
 </script>

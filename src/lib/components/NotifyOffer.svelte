@@ -6,7 +6,7 @@
 
 <!-- Asked before the browser's own prompt, with the full list up front -->
 <section
-  class="fixed bottom-5 left-5 z-40 max-w-[22rem] rounded-[20px] bg-surface p-5 shadow-2xl in-data-[layout=dock]:bottom-22 min-[720px]:in-data-[layout=rail]:left-21"
+  class="fixed inset-x-3 bottom-3 z-40 rounded-[20px] bg-surface p-4 shadow-2xl in-data-[layout=dock]:bottom-22 min-[720px]:in-data-[layout=rail]:left-21 sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-[22rem] sm:p-5"
   aria-labelledby="notify-offer"
   transition:fly={{ y: 20, duration: 250 }}
 >
@@ -14,14 +14,16 @@
   <p class="mt-1 text-[0.92rem] text-muted">
     Pomdora will only notify you when:
   </p>
-  <ul class="mt-1.5 grid gap-0.5 text-[0.92rem] font-semibold">
+  <ul class="mt-1 grid gap-0.5 text-[0.9rem] font-semibold">
     {#each Object.values(DESKTOP_NOTICES) as notice (notice)}
       <li>· {notice.toLowerCase()}</li>
     {/each}
   </ul>
   <p class="mt-1.5 text-[0.92rem] text-muted">Nothing else, ever.</p>
-  <div class="mt-4 flex gap-2">
-    <Button onclick={() => desktop.allow()}>Allow</Button>
-    <Button variant="quiet" onclick={() => desktop.decline()}>Not now</Button>
+  <div class="mt-3 flex gap-2 sm:mt-4">
+    <Button size="sm" onclick={() => desktop.allow()}>Allow</Button>
+    <Button size="sm" variant="quiet" onclick={() => desktop.decline()}>
+      Not now
+    </Button>
   </div>
 </section>

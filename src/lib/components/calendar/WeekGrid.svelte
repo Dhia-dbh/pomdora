@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addDays, dayKey, fromKey } from "$lib/dates";
+  import { addDays, dayKey, fromKey, isWeekend } from "$lib/dates";
   import { formatClock } from "$lib/format";
   import type { SessionRecord } from "$lib/history.svelte";
   import { streak } from "$lib/streak.svelte";
@@ -49,7 +49,11 @@
       type="button"
       class={[
         "cursor-pointer rounded-[8px] pb-1 text-[0.75rem] font-bold focus-ring",
-        day === selected ? "text-accent" : "text-muted",
+        day === selected
+          ? "text-accent"
+          : isWeekend(day)
+            ? "text-weekend"
+            : "text-muted",
         day === today && "underline underline-offset-4",
       ]}
       disabled={day > today}

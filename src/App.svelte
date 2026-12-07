@@ -12,6 +12,8 @@
   import NicknamePrompt from "$lib/components/NicknamePrompt.svelte";
   import NotifyOffer from "$lib/components/NotifyOffer.svelte";
   import Panels from "$lib/components/Panels.svelte";
+  import RoomBar from "$lib/components/online/RoomBar.svelte";
+  import VotePrompt from "$lib/components/online/VotePrompt.svelte";
   import PlanCard from "$lib/components/PlanCard.svelte";
   import ProgressRing from "$lib/components/ProgressRing.svelte";
   import Toaster from "$lib/components/Toaster.svelte";
@@ -24,6 +26,7 @@
   import { history } from "$lib/history.svelte";
   import { nav } from "$lib/nav.svelte";
   import { account } from "$lib/online/account.svelte";
+  import { room } from "$lib/online/room.svelte";
   import { desktop, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { streak } from "$lib/streak.svelte";
@@ -48,6 +51,17 @@
   $effect(() => {
     void account.init();
   });
+  // Back into your study room after a reload, and keep the room posted
+  // on what you're doing
+  $effect(() => {
+    if (account.signedIn) void room.rejoin();
+  });
+  $effect(() => {
+    void room.myStatus;
+    void settings.current.nickname;
+    if (room.current) void room.announce();
+  });
+
   // A new nickname reaches the server too (others see it there), once
   // the typing stops
   $effect(() => {
@@ -152,6 +166,7 @@
   style:--accent={accent}
 >
   <TopBar />
+  <RoomBar />
 
   <main
     class="grid items-start gap-8 min-[861px]:grid-cols-[minmax(0,1fr)_21rem]"
@@ -202,6 +217,7 @@
     <NotifyOffer />
   {/if}
   <Toaster />
+  <VotePrompt />
 
   <!-- The menu: a rail (a dock on small screens), a drawer, or a dock -->
   {#if settings.current.layout === "rail"}

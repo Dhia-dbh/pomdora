@@ -32,6 +32,30 @@ import { wallet } from "./wallet.svelte";
 import type { AlarmKind } from "./audio/alarms";
 import { chime } from "./sound";
 
+/** What the big button does in each phase, in words (for room votes). */
+const PRIMARY_ACTIONS: Record<Phase, string> = {
+  idle: "start a session",
+  "break-done": "start a session",
+  focus: "pause",
+  paused: "resume",
+  "focus-done": "start the break",
+  break: "skip the break",
+};
+
+/** The shared part of the timer, sent to the others in a study room. */
+export interface TimerState {
+  phase: Phase;
+  endTime: number;
+  remainingMs: number;
+  pauseEndsAt: number;
+  pausesUsed: number;
+  extensionUsed: number;
+  breakMinutes: number;
+  recommendedBreak: number;
+  breakKind: BreakKind;
+  startedAt: number;
+}
+
 /** While the alarm rings, it chimes again this often. */
 const CHIME_EVERY_MS = 2500;
 
@@ -64,9 +88,17 @@ export class Timer {
   #startedAt = 0; // when this focus session started
   #focusEndedAt = 0; // when its focus time (extra time included) ran out
 
+  /**
+   * Set by a shared study room: decides whether, and when, a user's action
+   * runs (only the host, or after a vote...). Without a room, actions run.
+   */
+  gate: ((action: string, run: () => void) => void) | null = null;
+  /** A shared room's plan, the same for everyone in it. */
+  planOverride = $state<Plan | null>(null);
+
   // ===== Values computed from the state =====
   get plan(): Plan {
-    return plans.current;
+    return this.planOverride ?? plans.current;
   }
   get sessionMinutes(): number {
     return this.plan.focus;
@@ -211,7 +243,7 @@ export class Timer {
   }
 
   setPlan(id: string): void {
-    if (this.isRunning) return;
+    if (this.isRunning || this.planOverride) return; // a room's plan rules
     plans.select(id);
     this.phase = "idle";
     this.message = `${this.plan.name}: ${this.plan.focus} minutes it is. Press Start when you're ready.`;
@@ -237,9 +269,19 @@ export class Timer {
       : "Welcome back. Where were we?";
   }
 
+  #act(action: string, run: () => void): void {
+    if (this.gate) this.gate(action, run);
+    else run();
+  }
+
   extend(minutes: number): void {
     if (minutes > this.extraLeft) return; // not enough budget
     this.stopAlarm();
+    this.#act(`add ${minutes} minutes`, () => this.#extend(minutes));
+  }
+
+  #extend(minutes: number): void {
+    if (minutes > this.extraLeft) return;
     if (this.phase === "focus-done") {
       this.endTime = this.#clock() + minutes * MINUTE; // already over: overtime starts now
       this.phase = "focus";
@@ -258,6 +300,10 @@ export class Timer {
 
   reset(): void {
     this.stopAlarm();
+    this.#act("reset", () => this.#reset());
+  }
+
+  #reset(): void {
     if (this.phase === "focus" || this.phase === "paused") {
       this.#saveSession("abandoned");
     } else if (this.phase === "focus-done") {
@@ -319,12 +365,18 @@ export class Timer {
 
   changeBreak(delta: number): void {
     if (this.phase !== "focus-done") return;
-    this.breakMinutes = this.#clampBreak(this.breakMinutes + delta);
+    this.#act(delta > 0 ? "lengthen the break" : "shorten the break", () => {
+      this.breakMinutes = this.#clampBreak(this.breakMinutes + delta);
+    });
   }
 
   /** The big button (and the Space key). */
   primaryAction(): void {
     this.stopAlarm();
+    this.#act(PRIMARY_ACTIONS[this.phase], () => this.#primary());
+  }
+
+  #primary(): void {
     switch (this.phase) {
       case "idle":
       case "break-done":
@@ -338,6 +390,55 @@ export class Timer {
       case "break":
         return this.finishBreak(); // "Skip break"
     }
+  }
+
+  // ===== Study rooms: sharing the timer =====
+  snapshot(): TimerState {
+    return {
+      phase: this.phase,
+      endTime: this.endTime,
+      remainingMs: this.remainingMs,
+      pauseEndsAt: this.pauseEndsAt,
+      pausesUsed: this.pausesUsed,
+      extensionUsed: this.extensionUsed,
+      breakMinutes: this.breakMinutes,
+      recommendedBreak: this.recommendedBreak,
+      breakKind: this.breakKind,
+      startedAt: this.#startedAt,
+    };
+  }
+
+  /**
+   * Takes on the room's timer. Everyone keeps their own history, so a
+   * change that ends a session saves it here too.
+   */
+  restore(s: TimerState): void {
+    const was = this.phase;
+    const sessionOver = ["break", "break-done", "idle"].includes(s.phase);
+    if (sessionOver && was === "focus-done") {
+      this.#saveSession(this.#outcome);
+    } else if (sessionOver && (was === "focus" || was === "paused")) {
+      if (s.phase === "idle") {
+        this.#saveSession("abandoned"); // someone reset it mid-session
+      } else {
+        // The room's session ended a moment before this clock noticed
+        this.#focusEndedAt = this.endTime;
+        this.#saveSession("full");
+      }
+    }
+    if (s.phase === "focus" && s.startedAt !== this.#startedAt)
+      this.#clearSession();
+    this.#startedAt = s.startedAt;
+    this.phase = s.phase;
+    this.endTime = s.endTime;
+    this.remainingMs = s.remainingMs;
+    this.pauseEndsAt = s.pauseEndsAt;
+    this.pausesUsed = s.pausesUsed;
+    this.extensionUsed = s.extensionUsed;
+    this.breakMinutes = s.breakMinutes;
+    this.recommendedBreak = s.recommendedBreak;
+    this.breakKind = s.breakKind;
+    this.#clock();
   }
 
   // ===== The alarm =====
@@ -357,10 +458,13 @@ export class Timer {
 
   /** Focus time is up: extend, start the break, or wait, as the settings say. */
   #focusTimeUp(): void {
-    const { autoExtend, autoBreak } = settings.current;
+    // In a shared room, the room decides: no one's own automatic settings
+    const { autoExtend, autoBreak } = this.gate
+      ? { autoExtend: false, autoBreak: false }
+      : settings.current;
     if (autoExtend && !this.#autoExtended && this.extraLeft >= 5) {
       this.#autoExtended = true;
-      this.extend(5);
+      this.#extend(5);
       this.message = "5 more minutes, as you asked. Finish that thought. ✍️";
       return;
     }
@@ -377,7 +481,7 @@ export class Timer {
     this.finishBreak();
     this.#ring("break-end");
     notify("Break's over. Ready when you are! 🍅", "break-end");
-    if (settings.current.autoFocus) this.startFocus();
+    if (settings.current.autoFocus && !this.gate) this.startFocus();
   }
 
   // ===== The tick: runs 4 times per second =====

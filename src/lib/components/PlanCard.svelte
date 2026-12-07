@@ -53,7 +53,7 @@
         class="flex min-h-[2.8rem] cursor-pointer items-center justify-between gap-3 rounded-[12px] border-[1.5px] border-line px-3.5 text-left focus-ring enabled:hover:border-focus disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:border-focus aria-pressed:bg-focus aria-pressed:text-on-color"
         aria-label="{plan.name}: {plan.focus} min focus, {plan.shortBreak} min break, {plan.longBreak} min long break"
         aria-pressed={selected}
-        disabled={timer.isRunning && !selected}
+        disabled={(timer.isRunning && !selected) || !!timer.planOverride}
         onclick={() => timer.setPlan(plan.id)}
       >
         <span class="truncate font-extrabold">{plan.name}</span>

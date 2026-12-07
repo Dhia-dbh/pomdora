@@ -50,3 +50,24 @@ that are plausible (see `supabase/migrations/`):
 - at most 16 hours of focus per user per UTC day
 
 Sessions it turns down stay on the device and still count locally.
+
+## Study rooms
+
+The room's creator picks how the clock is controlled:
+
+| Mode            | Who controls the timer                                            |
+| --------------- | ----------------------------------------------------------------- |
+| Together, apart | No shared timer: everyone runs their own, and statuses are shared |
+| Host leads      | Only the host                                                     |
+| Anyone can      | Any member                                                        |
+| Vote            | A change needs more than half of the members to agree within 15 s |
+
+- **Statuses** travel by Realtime presence and are never stored: studying, paused,
+  extra time, short break, long break, or resting.
+- **The shared timer** is a snapshot on the room row. `set_room_timer()` checks the
+  mode before writing it. In vote rooms it needs a passed proposal, and each passed
+  proposal can be used once.
+- **Everyone keeps their own history:** when the room's session ends, each member's
+  app saves it as their own session.
+- `rooms`, `room_proposals` and `room_votes` are in the `supabase_realtime`
+  publication, so changes reach members live. Row-level security still applies.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlarmBar from "$lib/components/AlarmBar.svelte";
   import BreakPicker from "$lib/components/BreakPicker.svelte";
   import BudgetCard from "$lib/components/BudgetCard.svelte";
   import Controls from "$lib/components/Controls.svelte";
@@ -11,10 +12,16 @@
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
+  import { calmMotion } from "$lib/settings.svelte";
   import { unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
 
   $effect(() => timer.start());
+
+  // The motion setting, for CSS: [data-motion="calm"] turns animations down
+  $effect(() => {
+    document.documentElement.dataset.motion = calmMotion() ? "calm" : "lively";
+  });
 
   let whyOpen = $state(false);
 
@@ -49,6 +56,7 @@
     }
     // Ignore held-down keys and combinations like Ctrl+R (reload)
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.querySelector("dialog[open]")) return; // a window is open
 
     // A button reached with Tab: let it handle Space itself
     const target = event.target as HTMLElement;
@@ -111,5 +119,8 @@
   </main>
 
   <WhyLimits bind:open={whyOpen} />
+  {#if timer.ringing}
+    <AlarmBar />
+  {/if}
   <Footer />
 </div>

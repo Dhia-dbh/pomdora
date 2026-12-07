@@ -14,6 +14,6 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["tests/**/*.test.ts"],
-    setupFiles: ["fake-indexeddb/auto"], // jsdom has no IndexedDB
+    setupFiles: ["tests/setup.ts"],
   },
 });

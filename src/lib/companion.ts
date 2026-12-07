@@ -1,0 +1,68 @@
+// ==========================================================
+// companion.ts: what the companion does, as small pure functions.
+// ==========================================================
+import type { Flavour } from "./cursor";
+import type { Phase } from "./timer.svelte";
+
+/** The animation it plays at home, from the timer's state. */
+export function homeMood(
+  phase: Phase,
+  extensionUsed: number,
+  extraLeft: number,
+): "idle" | "sit" | "cheer" | "nap" | "nervous" {
+  switch (phase) {
+    case "idle":
+    case "break-done":
+      return "idle"; // peeking out of the box
+    case "focus":
+      // It gets nervous when the extra time is nearly used up
+      return extensionUsed > 0 && extraLeft <= 5 ? "nervous" : "sit";
+    case "paused":
+      return "sit";
+    case "focus-done":
+      return "cheer";
+    case "break":
+      return "nap";
+  }
+}
+
+/** Each flavour tastes different. */
+export const FLAVOUR_REACTIONS: Record<Flavour, string> = {
+  classic: "Crunchy! 😋",
+  strawberry: "Mmm, strawberry! 🍓",
+  mint: "Brr, minty! 😖 …but tasty.",
+  blueberry: "Blueberry! My favourite! 💙",
+  chocolate: "CHOCOLATE! ❤️",
+  golden: "Is this… real gold?! ✨",
+};
+
+export const SAYINGS = {
+  caught: "Caught you! 😄 Back to it, you've got this.",
+  safe: "Safe! Good choice. Let's focus. 🍅",
+  tooFast: "Phew, you're fast! 😮‍💨",
+  lick: "Still tasting that last bite… 😋",
+  done: [
+    "You did it! 🎉",
+    "Look at you go! 🌱",
+    "A whole session. Proud of you! 🍅",
+  ],
+  hello: [
+    "Hi! 👋",
+    "I believe in you! ✨",
+    "One thing at a time. 🍅",
+    "You're doing great.",
+  ],
+};
+
+/** Moves `from` towards `to` by at most `step` px. */
+export function approach(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  step: number,
+): { x: number; y: number } {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= step) return { ...to };
+  return { x: from.x + (dx / dist) * step, y: from.y + (dy / dist) * step };
+}

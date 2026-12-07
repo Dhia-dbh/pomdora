@@ -37,6 +37,28 @@ export function chime(kind: AlarmKind, sound?: AlarmSound): void {
   );
 }
 
+/** A short, grainy crunch: the companion chewing. Quieter than the alarm. */
+export function crunch(): void {
+  if (!audio) return;
+  const length = Math.floor(audio.sampleRate * 0.09);
+  const buffer = audio.createBuffer(1, length, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    const grain = Math.random() < 0.3 ? 1 : 0.35; // crackles, not a hiss
+    data[i] = (Math.random() * 2 - 1) * grain * (1 - i / length) ** 3;
+  }
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  const filter = audio.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 1800 + Math.random() * 900; // each bite a bit different
+  filter.Q.value = 0.9;
+  const out = audio.createGain();
+  out.gain.value = loudness(settings.current.alarmVolume) * 0.8;
+  source.connect(filter).connect(out).connect(audio.destination);
+  source.start(audio.currentTime + 0.01);
+}
+
 /** Plays one background sound at a time, fading in and out. */
 class Ambient {
   #playing: {

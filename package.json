@@ -29,6 +29,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^26.6.11",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "prettier": "^3.10.2",
     "prettier-plugin-svelte": "^4.2.0",
@@ -41,6 +42,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "idb-keyval": "^6.3.0",
     "runed": "^0.38.0"
   }
 }

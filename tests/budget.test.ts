@@ -9,7 +9,7 @@ import {
   extensionBudget,
   pauseBudget,
 } from "$lib/budget";
-import { todayKey } from "$lib/stats.svelte";
+import { dayKey } from "$lib/dates";
 
 describe("budget rules", () => {
   test("extra time is half the session, in steps of 5", () => {
@@ -52,7 +52,7 @@ describe("budget rules", () => {
   });
 });
 
-test("todayKey formats dates as YYYY-MM-DD", () => {
-  expect(todayKey(new Date(2026, 0, 5))).toBe("2026-01-05"); // January is month 0!
-  expect(todayKey(new Date(2026, 10, 30))).toBe("2026-11-30");
+test("dayKey formats dates as YYYY-MM-DD", () => {
+  expect(dayKey(new Date(2026, 0, 5))).toBe("2026-01-05"); // January is month 0!
+  expect(dayKey(new Date(2026, 10, 30))).toBe("2026-11-30");
 });

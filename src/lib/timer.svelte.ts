@@ -25,6 +25,7 @@ import { MINUTE, pick } from "./format";
 import { history, type Outcome } from "./history.svelte";
 import { plans, type Plan } from "./plans.svelte";
 import { settings } from "./settings.svelte";
+import { streak } from "./streak.svelte";
 import { chime } from "./sound";
 
 /** While the alarm rings, it chimes again this often. */
@@ -165,7 +166,7 @@ export class Timer {
         ? Math.floor((this.workedMinutes * MINUTE - this.remaining) / MINUTE)
         : this.workedMinutes;
     if (workedMin < 1) return; // reset straight away: nothing to remember
-    history.add({
+    const record = {
       id: crypto.randomUUID(),
       start: this.#startedAt,
       end: outcome === "abandoned" ? now : this.#focusEndedAt,
@@ -174,7 +175,9 @@ export class Timer {
       extraMin: this.extensionUsed,
       pauses: this.pausesUsed,
       outcome,
-    });
+    };
+    history.add(record);
+    streak.note(record);
   }
 
   startFocus(): void {

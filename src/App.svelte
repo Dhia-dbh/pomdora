@@ -9,6 +9,7 @@
   import Footer from "$lib/components/Footer.svelte";
   import NavDock from "$lib/components/nav/NavDock.svelte";
   import NavRail from "$lib/components/nav/NavRail.svelte";
+  import NicknamePrompt from "$lib/components/NicknamePrompt.svelte";
   import NotifyOffer from "$lib/components/NotifyOffer.svelte";
   import Panels from "$lib/components/Panels.svelte";
   import PlanCard from "$lib/components/PlanCard.svelte";
@@ -18,7 +19,9 @@
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
+  import { shouldAskName } from "$lib/companion";
   import { cursor } from "$lib/cursor.svelte";
+  import { history } from "$lib/history.svelte";
   import { nav } from "$lib/nav.svelte";
   import { desktop, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
@@ -27,6 +30,18 @@
   import { timer } from "$lib/timer.svelte";
 
   $effect(() => timer.start());
+
+  // "What should I call you?": once, after the first finished session
+  const askName = $derived(
+    shouldAskName({
+      asked: settings.current.nicknameAsked,
+      finishedSessions: history.sessions.filter(
+        (r) => r.outcome !== "abandoned",
+      ).length,
+      ringing: timer.ringing,
+      phase: timer.phase,
+    }),
+  );
 
   // Check the streak now, and every minute in case midnight passes
   $effect(() => {
@@ -183,5 +198,8 @@
   {/if}
   <Panels />
   <Companion />
+  {#if askName}
+    <NicknamePrompt />
+  {/if}
   <Footer />
 </div>

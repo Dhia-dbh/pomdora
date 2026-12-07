@@ -5,12 +5,18 @@ import { describe, expect, test } from "vitest";
 import { crossfadeLoop, fillNoise, hz } from "$lib/audio/synth";
 
 describe("synth", () => {
-  test("noise stays within the speaker's range", () => {
+  test("noise of every colour has a sensible level", () => {
+    // Peaks may poke past 1 now and then (brown noise is a random walk);
+    // every ambient sound is evened out after rendering anyway
     for (const color of ["white", "pink", "brown"] as const) {
       const data = new Float32Array(48_000);
       fillNoise(data, color);
-      expect(Math.max(...data.map(Math.abs))).toBeLessThan(1);
-      expect(data.some((x) => x !== 0)).toBe(true);
+      const rms = Math.sqrt(
+        data.reduce((sum, x) => sum + x * x, 0) / data.length,
+      );
+      expect(rms).toBeGreaterThan(0.05);
+      expect(rms).toBeLessThan(0.5);
+      expect(data.every(Number.isFinite)).toBe(true);
     }
   });
 

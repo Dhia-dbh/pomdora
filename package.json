@@ -9,7 +9,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "draw:companion": "node scripts/draw-companion.mjs"
   },
   "repository": {
     "type": "git",

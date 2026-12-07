@@ -23,6 +23,7 @@ import {
 } from "./copy";
 import { MINUTE, pick } from "./format";
 import { history, type Outcome } from "./history.svelte";
+import { notify } from "./notify.svelte";
 import { plans, type Plan } from "./plans.svelte";
 import { settings } from "./settings.svelte";
 import { streak } from "./streak.svelte";
@@ -31,6 +32,9 @@ import { chime } from "./sound";
 
 /** While the alarm rings, it chimes again this often. */
 const CHIME_EVERY_MS = 2500;
+
+/** A heads-up this long before a pause ends by itself. */
+const PAUSE_WARNING_MS = 30 * 1000;
 
 export type Phase =
   "idle" | "focus" | "paused" | "focus-done" | "break" | "break-done";
@@ -52,6 +56,7 @@ export class Timer {
   #ringUntil = 0; // when the alarm stops by itself
   #nextChime = 0;
   #autoExtended = false; // the automatic +5 happens once per session
+  #pauseWarned = false; // "the pause ends in 30 s" was said
   #extensionsCount = 0; // how often "+" was pressed this session
   #startedAt = 0; // when this focus session started
   #focusEndedAt = 0; // when its focus time (extra time included) ran out
@@ -199,6 +204,7 @@ export class Timer {
     const now = this.#clock();
     this.remainingMs = this.endTime - now;
     this.pauseEndsAt = now + PAUSE_MAX_MINUTES * MINUTE;
+    this.#pauseWarned = false;
     this.pausesUsed++;
     this.phase = "paused";
     this.message = `Paused. The timer continues in ${PAUSE_MAX_MINUTES} minutes either way.`;
@@ -324,12 +330,17 @@ export class Timer {
     }
     this.finishFocus();
     this.#ring("focus-end");
+    notify(
+      `Session done! Nice work. Time for a ${this.breakMinutes}-min ${this.breakKind === "long" ? "long break" : "break"}. ☕`,
+      "focus-end",
+    );
     if (autoBreak) this.startBreak();
   }
 
   #breakTimeUp(): void {
     this.finishBreak();
     this.#ring("break-end");
+    notify("Break's over. Ready when you are! 🍅", "break-end");
     if (settings.current.autoFocus) this.startFocus();
   }
 
@@ -349,6 +360,13 @@ export class Timer {
       this.#breakTimeUp();
     } else if (this.phase === "paused" && now >= this.pauseEndsAt) {
       this.resume(true); // the 3 minutes are over
+    } else if (
+      this.phase === "paused" &&
+      !this.#pauseWarned &&
+      this.pauseEndsAt - now <= PAUSE_WARNING_MS
+    ) {
+      this.#pauseWarned = true;
+      notify("Your pause ends in 30 seconds. 🙂", "pause-ending");
     }
   }
 

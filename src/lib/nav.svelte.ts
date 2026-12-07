@@ -2,8 +2,9 @@
 // nav.svelte.ts: the sidebar's entries, and which panel is open.
 // ==========================================================
 import type { IconName } from "./components/Icon.svelte";
+import { ONLINE } from "./online/client";
 
-export type Panel = "history" | "shop" | "sounds" | "settings";
+export type Panel = "history" | "shop" | "account" | "sounds" | "settings";
 
 export interface NavItem {
   id: Panel | "about";
@@ -15,6 +16,10 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { id: "history", label: "History & streak", icon: "calendar" },
   { id: "shop", label: "Shop", icon: "bag" },
+  // Online features appear only when a server is set up
+  ...(ONLINE
+    ? [{ id: "account", label: "Account & friends", icon: "users" } as const]
+    : []),
   { id: "sounds", label: "Sounds", icon: "music" },
   { id: "settings", label: "Settings", icon: "gear" },
   { id: "about", label: "Why these limits?", icon: "info" },

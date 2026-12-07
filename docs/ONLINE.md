@@ -1,0 +1,52 @@
+# Pomdora online: setting up the server
+
+Pomdora works fully offline. Accounts, leaderboards and study rooms need a
+[Supabase](https://supabase.com) project. Without one, those parts stay hidden.
+
+## Run it locally
+
+```bash
+supabase start        # Docker; Pomdora uses ports 55320–55329
+cp .env.example .env.local
+# fill in the URL and publishable key that `supabase start` prints
+npm run dev
+npm run test:online   # the server's rules, against the local database
+```
+
+`supabase/config.toml` uses its own ports (553xx), so it can run next to other
+local Supabase projects. Studio, storage, edge functions and analytics are
+switched off: Pomdora doesn't need them.
+
+## Production
+
+1. Create a project on supabase.com.
+2. Apply the database: `supabase link --project-ref <ref>` then `supabase db push`.
+3. **Authentication → URL configuration:** set the site URL to where Pomdora is
+   hosted (for example `https://dhia-dbh.github.io/pomdora/`), and add it to the
+   redirect URLs.
+4. **Google sign-in:** create an OAuth client in Google Cloud (type "Web
+   application") with the redirect URI
+   `https://<ref>.supabase.co/auth/v1/callback`, then paste its ID and secret in
+   **Authentication → Providers → Google**.
+5. Build with the two variables set (for GitHub Pages, as repository secrets used
+   by the build step):
+
+   ```bash
+   VITE_SUPABASE_URL=https://<ref>.supabase.co
+   VITE_SUPABASE_ANON_KEY=<the project's publishable key>
+   ```
+
+The publishable key is meant to be public. Row-level security protects the data:
+everyone can read only their own sessions, and only nicknames are visible to other
+signed-in users.
+
+## What the server checks
+
+A timer in the browser can't be made cheat-proof. The server only keeps sessions
+that are plausible (see `supabase/migrations/`):
+
+- 1–90 minutes worked, and no more than the time between start and end allows
+- nothing that ends in the future
+- at most 16 hours of focus per user per UTC day
+
+Sessions it turns down stay on the device and still count locally.

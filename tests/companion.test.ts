@@ -281,3 +281,51 @@ describe("eating", () => {
     );
   });
 });
+
+describe("blown off balance", () => {
+  const world = { left: 32, right: 1248, top: 64, floor: 714 };
+
+  test("knocked out of a jump, it tumbles down without a parachute", async () => {
+    const { stepBody } = await import("$lib/companion");
+    let b = { x: 600, y: 100, vx: 300, vy: -320, chute: false };
+    for (let i = 0; i < 600; i++) {
+      const step = stepBody(b, 1 / 60, world, false);
+      b = step.body;
+      expect(b.chute).toBe(false);
+      if (step.landed) break;
+    }
+    expect(b.y).toBe(world.floor);
+  });
+
+  test("the jetpack goes up above the box, then straight down into it", async () => {
+    const { JET_ABOVE, jetToward } = await import("$lib/companion");
+    const home = { x: 900, y: 300 };
+    let p = { x: 200, y: 714 }; // on the floor
+    const path = [p];
+    for (let i = 0; i < 1000 && (p.x !== home.x || p.y !== home.y); i++) {
+      p = jetToward(p, home, 7);
+      path.push(p);
+    }
+    expect(p).toEqual(home);
+    // Over the box, it's well above it: it comes down from the top
+    const over = path.find((q) => Math.abs(q.x - home.x) <= 2)!;
+    expect(over.y).toBeLessThan(home.y - JET_ABOVE / 2);
+    expect(Math.min(...path.map((q) => q.y))).toBeGreaterThanOrEqual(
+      home.y - JET_ABOVE,
+    ); // and no higher than it needs
+    // The last stretch is a straight drop
+    const last = path.slice(-5);
+    expect(last.every((q) => q.x === home.x)).toBe(true);
+  });
+
+  test("it follows the box if the box moves on the way", async () => {
+    const { jetToward } = await import("$lib/companion");
+    let p = { x: 200, y: 714 };
+    let home = { x: 900, y: 300 };
+    for (let i = 0; i < 2000 && (p.x !== home.x || p.y !== home.y); i++) {
+      if (i === 40) home = { x: 900, y: 120 }; // the page scrolled
+      p = jetToward(p, home, 7);
+    }
+    expect(p).toEqual(home);
+  });
+});

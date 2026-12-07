@@ -8,6 +8,7 @@
     SAYINGS,
     approach,
     homeMood,
+    jetToward,
     jumpArc,
     jumpAt,
     pickPerch,
@@ -53,6 +54,8 @@
   /** Between two strolls around the page, in ms. */
   const STROLL_EVERY = [20_000, 45_000];
   const PERCH_FOR = [6_000, 12_000];
+  const DIZZY_MS = 2400; // seeing stars, before the jetpack comes out
+  const JET_SPEED = 420; // px per second, once at full thrust
 
   type Mode =
     | "home"
@@ -62,7 +65,9 @@
     | "chase"
     | "chomp"
     | "held" // carried by a finger or the mouse
-    | "fly"; // thrown: falling, maybe under its parachute
+    | "fly" // thrown: falling, maybe under its parachute
+    | "dizzy" // blown off balance, sitting on the floor seeing stars
+    | "jet"; // flying home on its jetpack
   /** A surface, and the element it comes from (to follow it if it moves). */
   type Spot = Surface & { el?: Element; floor?: boolean };
 
@@ -75,6 +80,11 @@
   let chute = $state(false); // the parachute is open
   let sway = $state(0); // degrees, swinging under the parachute
   let usedChute = false;
+  /** Blown off balance (the page moved mid-jump): a tumble, no parachute. */
+  let tumbling = $state(false);
+  let spin = $state(0); // degrees, while tumbling
+  let stars = $state(0); // where the dizzy stars are on their circle
+  let jetSince = 0;
 
   /** What it stands on, out of the box (null: in the air). */
   let on: Spot | null = null;
@@ -135,6 +145,21 @@
   let crumbs = $state<
     { id: number; at: { x: number; y: number }; path: Path; colour: string }[]
   >([]);
+
+  /** A 7 × 7 pixel star, for when it's dizzy. */
+  const STAR = [
+    "...#...",
+    "..###..",
+    "#######",
+    ".#####.",
+    "..###..",
+    ".##.##.",
+    "##...##",
+  ]
+    .flatMap((row, y) =>
+      [...row].map((c, x) => (c === "#" ? `M${x} ${y}h1v1h-1z` : "")),
+    )
+    .join("");
 
   /** Plays a flight along `path` (offsets from where the element starts). */
   function fly(
@@ -206,6 +231,10 @@
         return "held";
       case "fly":
         return chute ? "float" : "fall";
+      case "dizzy":
+        return "dizzy";
+      case "jet":
+        return "jet";
       case "jump":
         // A crouch (the hop's first frame), arms up on the way up, then down
         return air === "crouch" ? "hop" : air === "up" ? "held" : "fall";
@@ -266,23 +295,27 @@
     return [...spots, lid(), floor()];
   }
 
-  /** Its surface may move (the page scrolls, a card grows): stay on it. */
+  /** Where a surface is now (the page scrolls, a card grows); null: gone. */
+  function fresh(spot: Spot): Spot | null {
+    if (spot.home) return lid();
+    if (spot.floor) return floor();
+    if (!spot.el) return spot;
+    const rect = spot.el.getBoundingClientRect();
+    if (rect.width === 0) return null;
+    const round = spot.el.getAttribute("data-perch") === "round";
+    return { ...surfaceOf(rect, round), el: spot.el };
+  }
+
+  /** Its surface may move: it stays on it, or falls if it's gone. */
   function keepOn(): void {
     if (!on) return;
-    let fresh: Spot = on;
-    if (on.el) {
-      const rect = on.el.getBoundingClientRect();
-      if (rect.width === 0) return fall(); // gone: down it goes
-      const round = on.el.getAttribute("data-perch") === "round";
-      fresh = { ...surfaceOf(rect, round), el: on.el };
-    } else if (on.floor) {
-      fresh = floor();
-    }
+    const now = fresh(on);
+    if (!now) return fall(); // gone: down it goes
     const x = Math.min(
-      fresh.right,
-      Math.max(fresh.left, pos.x + fresh.left - on.left),
+      now.right,
+      Math.max(now.left, pos.x + now.left - on.left),
     );
-    on = fresh;
+    on = now;
     pos = { x, y: surfaceY(on, x) };
   }
 
@@ -304,15 +337,18 @@
       walkTo = leg.walk;
       mode = "walk";
     } else {
+      // Aimed at where that surface is now, not where it was when planned
+      const onto = fresh(leg.onto) ?? floor();
+      const to = { x: leg.jump.x, y: surfaceY(onto, leg.jump.x) };
       const from = { ...pos };
       leap = {
         from,
-        to: leg.jump,
-        onto: leg.onto,
-        arc: jumpArc(from, leg.jump),
+        to,
+        onto,
+        arc: jumpArc(from, to),
         start: performance.now() + CROUCH_MS,
       };
-      if (leg.jump.x !== from.x) facingLeft = leg.jump.x < from.x;
+      if (to.x !== from.x) facingLeft = to.x < from.x;
       air = "crouch";
       mode = "jump";
     }
@@ -357,7 +393,56 @@
     ground = surfaces();
     body = { x: pos.x, y: pos.y, vx: 0, vy: 0, chute: false };
     on = null;
+    tumbling = false;
     mode = "fly";
+    run();
+  }
+
+  // ===== Blown off balance =====
+  // A jump is aimed before take-off. If the page moves under it, a gust
+  // of wind knocks it out of the air instead: it tumbles to the floor,
+  // sees stars for a moment, then flies home on its jetpack.
+  function onmoved(): void {
+    if (mode === "jump") knocked();
+    else if (mode === "fly" || mode === "held") ground = surfaces();
+  }
+
+  function knocked(): void {
+    const push = (Math.random() < 0.5 ? -1 : 1) * (260 + Math.random() * 140);
+    body = { x: pos.x, y: pos.y, vx: push, vy: -320, chute: false };
+    ground = []; // blown past everything, down to the floor
+    on = leap = null;
+    legs = [];
+    tumbling = true;
+    spin = 0;
+    chute = false;
+    facingLeft = push < 0;
+    mode = "fly";
+    say(pick(SAYINGS.gust));
+    run();
+  }
+
+  function dizzy(): void {
+    tumbling = false;
+    spin = 0;
+    on = floor();
+    pos = { x: pos.x, y: on.top };
+    mode = "dizzy";
+    say(pick(SAYINGS.dizzy));
+    timers.perch = window.setTimeout(
+      () => mode === "dizzy" && jetHome(),
+      DIZZY_MS,
+    );
+    run(); // the stars go round
+  }
+
+  function jetHome(): void {
+    clearTimeout(timers.perch);
+    on = leap = null;
+    legs = [];
+    jetSince = performance.now();
+    mode = "jet";
+    say(SAYINGS.jet);
     run();
   }
 
@@ -531,6 +616,7 @@
       }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (mode === "walk") keepOn(); // the page may have moved under it
       if (mode === "chase") {
         const me = middle();
         if (grab) {
@@ -556,12 +642,17 @@
           floor: innerHeight - 4,
           surfaces: ground,
         };
-        const { body: next, landed, on: hit } = stepBody(body, dt, world);
+        const {
+          body: next,
+          landed,
+          on: hit,
+        } = stepBody(body, dt, world, !tumbling);
         body = next;
         pos = { x: next.x, y: next.y };
         chute = next.chute;
         usedChute ||= next.chute;
         sway = chute ? Math.sin(now / 380) * 9 : 0;
+        if (tumbling) spin += dt * 600 * (next.vx < 0 ? -1 : 1);
         if (Math.abs(next.vx) > 30) facingLeft = next.vx < 0;
         if (landed) land(hit as Spot | null);
       } else if (mode === "walk") {
@@ -584,8 +675,31 @@
         }
       } else if (mode === "perched") {
         keepOn();
+      } else if (mode === "dizzy") {
+        keepOn();
+        stars += dt * 5.5;
+      } else if (mode === "jet") {
+        // Aimed at the box where it is now, every frame
+        const feet = homeFeet();
+        const thrust = Math.min(1, 0.25 + (now - jetSince) / 900);
+        const next = jetToward(pos, feet, JET_SPEED * thrust * dt);
+        if (Math.abs(next.x - pos.x) > 0.5) facingLeft = next.x < pos.x;
+        pos = next;
+        if (next.x === feet.x && next.y === feet.y) {
+          oneShot = "cheer";
+          say(pick(SAYINGS.jetHome));
+          backHome();
+        }
       }
-      const moving = ["walk", "jump", "chase", "fly", "perched"].includes(mode);
+      const moving = [
+        "walk",
+        "jump",
+        "chase",
+        "fly",
+        "perched",
+        "dizzy",
+        "jet",
+      ].includes(mode);
       if (moving && !frame) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -596,6 +710,7 @@
     sway = 0;
     const chuted = usedChute;
     usedChute = false;
+    if (tumbling) return dizzy();
     if (hit?.home) {
       oneShot = "cheer";
       say(pick(SAYINGS.home));
@@ -645,6 +760,8 @@
       legs = [];
       chute = false;
       sway = 0;
+      tumbling = false;
+      spin = 0;
     }
     if (grab.dragging) {
       const next = { x: at.x + grab.offset.x, y: at.y + grab.offset.y };
@@ -694,7 +811,9 @@
   $effect(() => {
     if (playful && !sprite.still && mode === "home") planStroll();
     else clearTimeout(timers.stroll);
-    if (!playful && mode === "perched") goHome(); // back to the clock for focus
+    // Back to the clock for focus
+    if (!playful && mode === "perched") goHome();
+    if (!playful && mode === "dizzy") jetHome();
   });
   $effect(() => () => {
     Object.values(timers).forEach(clearTimeout);
@@ -746,7 +865,7 @@
   }
 </script>
 
-<svelte:window {onpointermove} />
+<svelte:window {onpointermove} onscroll={onmoved} onresize={onmoved} />
 <svelte:document {onvisibilitychange} />
 
 {#if settings.current.companion}
@@ -880,14 +999,38 @@
           aria-hidden="true"
         ></div>
       {/if}
-      <Sprite
-        tag={look}
-        scale={SCALE}
-        flip={!facingLeft}
-        once={mode === "chomp" && !chewing}
-        {...sprite}
-        still={sprite.still || (mode === "jump" && air === "crouch")}
-      />
+      <!-- Tumbling, only the tomato spins (not its speech bubble) -->
+      <div style:rotate="{spin}deg" style:transform-origin="50% 62%">
+        <Sprite
+          tag={look}
+          scale={SCALE}
+          flip={!facingLeft}
+          once={mode === "chomp" && !chewing}
+          {...sprite}
+          still={sprite.still || (mode === "jump" && air === "crouch")}
+        />
+      </div>
+      {#if mode === "dizzy"}
+        <!-- Stars circling its head, cartoon style (behind it at the back) -->
+        {#each [0, 1, 2] as i (i)}
+          {@const a = stars + (i * 2 * Math.PI) / 3}
+          {@const back = Math.sin(a) < 0}
+          <svg
+            class="star pointer-events-none absolute"
+            style:left="{SIZE / 2 + Math.cos(a) * 21 - 7}px"
+            style:top="{17 * SCALE + Math.sin(a) * 6 - 7}px"
+            style:z-index={back ? -1 : 1}
+            style:scale={back ? 0.7 : 1}
+            width="14"
+            height="14"
+            viewBox="0 0 7 7"
+            shape-rendering="crispEdges"
+            aria-hidden="true"
+          >
+            <path d={STAR} fill="#ffd34d" />
+          </svg>
+        {/each}
+      {/if}
       {#if mode !== "chomp" || grabbedFrom === "out"}
         <button
           type="button"
@@ -914,6 +1057,9 @@
 {/if}
 
 <style>
+  .star {
+    filter: drop-shadow(0 0 1px #2b1a14);
+  }
   .parachute {
     image-rendering: pixelated;
     animation: canopy 1s steps(1) infinite;

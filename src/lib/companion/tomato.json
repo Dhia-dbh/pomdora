@@ -1011,6 +1011,94 @@
         "h": 32
       },
       "duration": 500
+    },
+    {
+      "filename": "tomato 46.aseprite",
+      "frame": {
+        "x": 192,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 260
+    },
+    {
+      "filename": "tomato 47.aseprite",
+      "frame": {
+        "x": 224,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 260
+    },
+    {
+      "filename": "tomato 48.aseprite",
+      "frame": {
+        "x": 0,
+        "y": 192,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 90
+    },
+    {
+      "filename": "tomato 49.aseprite",
+      "frame": {
+        "x": 32,
+        "y": 192,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 90
     }
   ],
   "meta": {
@@ -1020,7 +1108,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 256,
-      "h": 192
+      "h": 224
     },
     "scale": "1",
     "frameTags": [
@@ -1119,6 +1207,20 @@
         "name": "float",
         "from": 44,
         "to": 45,
+        "direction": "forward",
+        "color": "#000000ff"
+      },
+      {
+        "name": "dizzy",
+        "from": 46,
+        "to": 47,
+        "direction": "forward",
+        "color": "#000000ff"
+      },
+      {
+        "name": "jet",
+        "from": 48,
+        "to": 49,
         "direction": "forward",
         "color": "#000000ff"
       }
@@ -1538,6 +1640,42 @@
             "bounds": {
               "x": 16,
               "y": 15,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 46,
+            "bounds": {
+              "x": 15,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 47,
+            "bounds": {
+              "x": 17,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 48,
+            "bounds": {
+              "x": 16,
+              "y": 13,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 49,
+            "bounds": {
+              "x": 16,
+              "y": 13,
               "w": 1,
               "h": 1
             }

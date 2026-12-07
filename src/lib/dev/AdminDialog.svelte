@@ -177,6 +177,15 @@
     <Button variant="quiet" onclick={showNicknamePrompt}>
       Ask for the nickname again
     </Button>
+    <Button
+      variant="quiet"
+      onclick={() => {
+        open = false;
+        dispatchEvent(new Event("pomdora:stroll"));
+      }}
+    >
+      Send the companion on a stroll
+    </Button>
   </div>
 
   <h3 class={section}>History and streak</h3>

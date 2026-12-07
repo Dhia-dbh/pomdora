@@ -30,7 +30,7 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 ## 0. Foundations (needed by several features)
 
 - **Session log.** Every focus session is saved as one record:
-  `{ id, start, end, plannedMin, workedMin, extraMin, pauses, kind: "short" | "long", outcome: "full" | "early" | "abandoned" }`.
+  `{ id, start, end, plannedMin, workedMin, extraMin, pauses, outcome: "full" | "early" | "abandoned" }`.
   - Records live in IndexedDB (`idb-keyval`, about 1 KB). Years of sessions would outgrow localStorage.
   - Today's stats are computed from the log instead of being stored separately.
   - The timer writes a record when a session ends, is finished early or is reset.

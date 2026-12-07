@@ -28,7 +28,7 @@
     },
   ]);
   const titles = {
-    budget: "This session's budget",
+    budget: "Session budget",
     plan: "Focus plan",
     today: "Today",
   };

@@ -2,14 +2,23 @@
   import { fade } from "svelte/transition";
   import {
     FLAVOUR_REACTIONS,
+    PHYSICS,
     SAYINGS,
     approach,
     homeMood,
+    jumpArc,
+    jumpAt,
     pickPerch,
+    route,
     stepBody,
+    surfaceBelow,
+    surfaceOf,
+    surfaceY,
     throwSpeed,
     withName,
     type Body,
+    type Leg,
+    type Surface,
   } from "$lib/companion";
   import chuteSheet from "$lib/companion/parachute.png";
   import { cursor } from "$lib/cursor.svelte";
@@ -21,6 +30,10 @@
   // Lives on the clock (this component sits inside the ring): its box
   // rests on the rim at about two o'clock. Out of the box, the tomato
   // moves in screen coordinates: `pos` is where its feet are.
+  //
+  // It stands on surfaces: any element marked data-perch (its top edge),
+  // data-perch="round" (the top of a circle: the clock), its box, and the
+  // bottom of the screen. It walks along them and jumps between them.
 
   const SCALE = 2;
   const SIZE = 32 * SCALE;
@@ -29,24 +42,28 @@
   /** Close enough to bite. */
   const CATCH = 26;
   const CHASE_SPEED = 220; // px per second
-  const WALK_SPEED = 150;
+  const WALK_SPEED = 130;
   const WIND_UP_MS = 400; // a surprised hop in place before it gives chase
   const GIVE_UP_MS = 5000;
+  const CROUCH_MS = 140; // it crouches a moment before each jump
   /** Between two strolls around the page, in ms. */
   const STROLL_EVERY = [20_000, 45_000];
   const PERCH_FOR = [6_000, 12_000];
 
   type Mode =
     | "home"
-    | "walk"
+    | "walk" // along the surface it stands on
+    | "jump" // from one surface to another
     | "perched"
     | "chase"
     | "chomp"
     | "held" // carried by a finger or the mouse
     | "fly"; // thrown: falling, maybe under its parachute
+  /** A surface, and the element it comes from (to follow it if it moves). */
+  type Spot = Surface & { el?: Element; floor?: boolean };
+
   let mode = $state<Mode>("home");
   let pos = $state({ x: 0, y: 0 });
-  let target: { x: number; y: number } | "home" = "home";
   let facingLeft = $state(true);
   let oneShot = $state<string | null>(null); // played once at home
   let speech = $state("");
@@ -54,6 +71,25 @@
   let chute = $state(false); // the parachute is open
   let sway = $state(0); // degrees, swinging under the parachute
   let usedChute = false;
+
+  /** What it stands on, out of the box (null: in the air). */
+  let on: Spot | null = null;
+  /** The trip ahead: walks and jumps, then home or a rest. */
+  let legs: Leg[] = [];
+  let then: "home" | "rest" = "home";
+  let walkTo = 0;
+  let leap: {
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+    onto: Surface;
+    arc: { vx: number; vy: number; time: number };
+    start: number;
+  } | null = null;
+  let air = $state<"crouch" | "up" | "down">("up"); // how a jump looks
+  /** Everything it can land on, while carried or flying. */
+  let ground: Spot[] = [];
+  /** Where it would land if let go now. */
+  let shadow = $state<{ x: number; y: number; far: number } | null>(null);
 
   /** A press on the companion: a tap, or the start of carrying it. */
   let grab: {
@@ -88,6 +124,25 @@
     still: calmMotion(),
   });
 
+  /** The animation out of the box. */
+  const look = $derived.by(() => {
+    switch (mode) {
+      case "chomp":
+        return "chomp";
+      case "perched":
+        return "stand";
+      case "held":
+        return "held";
+      case "fly":
+        return chute ? "float" : "fall";
+      case "jump":
+        // A crouch (the hop's first frame), arms up on the way up, then down
+        return air === "crouch" ? "hop" : air === "up" ? "held" : "fall";
+      default:
+        return "hop"; // walking, chasing
+    }
+  });
+
   /** Now and then, it uses your nickname. */
   function named(line: string): string {
     return Math.random() < 0.5
@@ -113,18 +168,135 @@
     return { x: feet.x, y: feet.y - 7 * SCALE };
   }
 
-  /** Out of the box: start moving from the lid. */
-  function leave(next: Mode): void {
-    if (mode === "home") pos = homeFeet();
-    mode = next;
+  // ===== Surfaces =====
+  const lid = (): Spot => {
+    const feet = homeFeet();
+    return { left: feet.x - 12, right: feet.x + 12, top: feet.y, home: true };
+  };
+  const floor = (): Spot => ({
+    left: SIZE / 2,
+    right: innerWidth - SIZE / 2,
+    top: innerHeight - 4,
+    floor: true,
+  });
+
+  /** Everything it can stand on now: cards, the clock, its box, the floor. */
+  function surfaces(): Spot[] {
+    const spots: Spot[] = [];
+    for (const el of document.querySelectorAll("[data-perch]")) {
+      const rect = el.getBoundingClientRect();
+      // Hidden, too narrow, or off screen: not somewhere to stand
+      if (rect.width < 80 || rect.top < 60 || rect.top > innerHeight - 20) {
+        continue;
+      }
+      const round = el.getAttribute("data-perch") === "round";
+      spots.push({ ...surfaceOf(rect, round), el });
+    }
+    return [...spots, lid(), floor()];
+  }
+
+  /** Its surface may move (the page scrolls, a card grows): stay on it. */
+  function keepOn(): void {
+    if (!on) return;
+    let fresh: Spot = on;
+    if (on.el) {
+      const rect = on.el.getBoundingClientRect();
+      if (rect.width === 0) return fall(); // gone: down it goes
+      const round = on.el.getAttribute("data-perch") === "round";
+      fresh = { ...surfaceOf(rect, round), el: on.el };
+    } else if (on.floor) {
+      fresh = floor();
+    }
+    const x = Math.min(
+      fresh.right,
+      Math.max(fresh.left, pos.x + fresh.left - on.left),
+    );
+    on = fresh;
+    pos = { x, y: surfaceY(on, x) };
+  }
+
+  // ===== Trips: walking and jumping =====
+  /** Sets off: walks and jumps one after the other, then home or a rest. */
+  function travel(path: Leg[], end: "home" | "rest"): void {
     clearTimeout(timers.stroll);
+    clearTimeout(timers.perch);
+    legs = path;
+    then = end;
+    next();
+  }
+
+  /** The next walk or jump; after the last one, it has arrived. */
+  function next(): void {
+    const leg = legs.shift();
+    if (!leg) return arrive();
+    if ("walk" in leg) {
+      walkTo = leg.walk;
+      mode = "walk";
+    } else {
+      const from = { ...pos };
+      leap = {
+        from,
+        to: leg.jump,
+        onto: leg.onto,
+        arc: jumpArc(from, leg.jump),
+        start: performance.now() + CROUCH_MS,
+      };
+      if (leg.jump.x !== from.x) facingLeft = leg.jump.x < from.x;
+      air = "crouch";
+      mode = "jump";
+    }
     run();
   }
 
+  function arrive(): void {
+    if (then === "home") return backHome();
+    if (!playful) return goHome(); // focus started on the way: back to the clock
+    mode = "perched";
+    const [min, max] = PERCH_FOR;
+    timers.perch = window.setTimeout(
+      () => mode === "perched" && goHome(),
+      min + Math.random() * (max - min),
+    );
+    run(); // perched, it keeps to its surface
+  }
+
+  function backHome(): void {
+    mode = "home";
+    on = leap = null;
+    legs = [];
+    restUntil = performance.now() + 3000;
+    planStroll();
+  }
+
+  /** Back to the box: along its surface, and jumping across. */
   function goHome(after?: string): void {
     if (after) say(after);
-    target = "home";
-    mode = "walk";
+    if (calmMotion()) return backHome(); // calm: no trip, it's simply back
+    if (!on) {
+      // In the air (after a chase): one jump home
+      return travel([{ jump: homeFeet(), onto: lid() }], "home");
+    }
+    const all = surfaces();
+    const box = all.find((s) => s.home)!;
+    travel(route({ on, x: pos.x }, { on: box, x: homeFeet().x }, all), "home");
+  }
+
+  /** Off the surface it stood on: it falls to the next one. */
+  function fall(): void {
+    ground = surfaces();
+    body = { x: pos.x, y: pos.y, vx: 0, vy: 0, chute: false };
+    on = null;
+    mode = "fly";
+    run();
+  }
+
+  /** Out of the box, in the air (a chase, a bite). */
+  function leave(next: Mode): void {
+    if (mode === "home") pos = homeFeet();
+    mode = next;
+    on = leap = null;
+    legs = [];
+    clearTimeout(timers.stroll);
     run();
   }
 
@@ -136,19 +308,16 @@
     setTimeout(() => goHome(), 750);
   }
 
-  /** A stroll: off to the top of a card, the buttons, or the floor. */
+  /** A stroll: off to the top of a card, the clock, or the floor. */
   function stroll(): void {
     if (mode !== "home" || !playful || calmMotion() || !home) return;
-    const perches = [...document.querySelectorAll("[data-perch]")].map((el) =>
-      el.getBoundingClientRect(),
-    );
-    const spot = pickPerch(perches, homeFeet(), {
-      width: innerWidth,
-      height: innerHeight,
-    });
+    const all = surfaces();
+    const box = all.find((s) => s.home)!;
+    const spot = pickPerch(all, homeFeet());
     if (!spot) return planStroll();
-    target = spot;
-    leave("walk");
+    pos = homeFeet();
+    on = box;
+    travel(route({ on: box, x: pos.x }, spot, all), "rest");
   }
 
   function planStroll(): void {
@@ -202,17 +371,19 @@
     if (frame) return;
     last = performance.now();
     const tick = (now: number) => {
+      frame = 0;
       if (!home) {
         // Switched off while out: back in the box, quietly
         mode = "home";
-        frame = 0;
         return;
       }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (mode === "chase") {
         const me = middle();
-        if (pointer.safe) {
+        if (grab) {
+          // Pressed on: caught by you first, no bite
+        } else if (pointer.safe) {
           oneShot = "cheer";
           goHome(SAYINGS.safe);
         } else if (Math.hypot(pointer.x - me.x, pointer.y - me.y) < CATCH) {
@@ -231,35 +402,55 @@
           right: innerWidth - SIZE / 2,
           top: 30 * SCALE,
           floor: innerHeight - 4,
+          surfaces: ground,
         };
-        const { body: next, landed } = stepBody(body, dt, world);
+        const { body: next, landed, on: hit } = stepBody(body, dt, world);
         body = next;
         pos = { x: next.x, y: next.y };
         chute = next.chute;
         usedChute ||= next.chute;
         sway = chute ? Math.sin(now / 380) * 9 : 0;
         if (Math.abs(next.vx) > 30) facingLeft = next.vx < 0;
-        if (landed) land();
+        if (landed) land(hit as Spot | null);
       } else if (mode === "walk") {
-        const to = target === "home" ? homeFeet() : target;
-        const next = approach(pos, to, WALK_SPEED * dt);
-        if (next.x !== pos.x) facingLeft = next.x < pos.x;
-        pos = next;
-        if (pos.x === to.x && pos.y === to.y) arrive();
+        const left = walkTo - pos.x;
+        const x =
+          pos.x + Math.sign(left) * Math.min(WALK_SPEED * dt, Math.abs(left));
+        if (x !== pos.x) facingLeft = x < pos.x;
+        pos = { x, y: on ? surfaceY(on, x) : pos.y };
+        if (x === walkTo) next();
+      } else if (mode === "jump" && leap) {
+        const t = (now - leap.start) / 1000;
+        if (t >= leap.arc.time) {
+          pos = { ...leap.to };
+          on = leap.onto;
+          leap = null;
+          next();
+        } else if (t > 0) {
+          pos = jumpAt(leap.from, leap.arc, t);
+          air = leap.arc.vy + PHYSICS.gravity * t < 0 ? "up" : "down";
+        }
+      } else if (mode === "perched") {
+        keepOn();
       }
-      frame =
-        mode === "walk" || mode === "chase" || mode === "fly"
-          ? requestAnimationFrame(tick)
-          : 0;
+      const moving = ["walk", "jump", "chase", "fly", "perched"].includes(mode);
+      if (moving && !frame) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
   }
 
-  /** Back on the ground after a throw: a word, a little rest, then home. */
-  function land(): void {
+  /** Down after a throw: in its box, or on a surface for a little rest. */
+  function land(hit: Spot | null): void {
     sway = 0;
-    if (usedChute || Math.random() < 0.4) say(pick(SAYINGS.landed));
+    const chuted = usedChute;
     usedChute = false;
+    if (hit?.home) {
+      oneShot = "cheer";
+      say(pick(SAYINGS.home));
+      return backHome();
+    }
+    if (chuted || Math.random() < 0.4) say(pick(SAYINGS.landed));
+    on = hit ?? floor();
     mode = "perched";
     timers.perch = window.setTimeout(
       () => mode === "perched" && goHome(),
@@ -293,10 +484,13 @@
     ) {
       // It's a drag, not a tap: pick it up
       grab.dragging = true;
+      ground = surfaces();
       if (mode === "home") pos = homeFeet();
       clearTimeout(timers.stroll);
       clearTimeout(timers.perch);
       mode = "held";
+      on = leap = null;
+      legs = [];
       chute = false;
       sway = 0;
     }
@@ -304,6 +498,13 @@
       const next = { x: at.x + grab.offset.x, y: at.y + grab.offset.y };
       if (next.x !== pos.x) facingLeft = next.x < pos.x;
       pos = next;
+      // Where it would land: a shadow on that surface
+      const below = surfaceBelow(ground, pos.x, pos.y);
+      shadow = below && {
+        x: pos.x,
+        y: Math.max(pos.y, surfaceY(below, pos.x)),
+        far: Math.min(1, Math.max(0, surfaceY(below, pos.x) - pos.y) / 500),
+      };
     }
   }
 
@@ -312,32 +513,29 @@
     const done = grab;
     grab = null;
     grabbedFrom = null;
-    if (!done.dragging) return tap();
-    if (calmMotion()) return goHome(); // no flying in calm mode
+    shadow = null;
+    if (!done.dragging) {
+      tap();
+      if (mode === "chase") goHome(); // a pat calms it down
+      return;
+    }
+    restUntil = performance.now() + 5000; // no chase right after a ride
+    if (calmMotion()) {
+      // No flying in calm mode: it's simply put down where it would land
+      const below = surfaceBelow(ground, pos.x, pos.y) as Spot | null;
+      if (!below || below.home) return backHome();
+      pos = { x: pos.x, y: surfaceY(below, pos.x) };
+      return land(below);
+    }
     // Let go: thrown with the speed of the last moves (or simply dropped)
     const { vx, vy } =
       event.type === "pointercancel"
         ? { vx: 0, vy: 0 }
-        : throwSpeed(done.samples);
+        : throwSpeed(done.samples, performance.now());
     body = { x: pos.x, y: pos.y, vx, vy, chute: false };
     usedChute = false;
     mode = "fly";
     run();
-  }
-
-  function arrive(): void {
-    if (target === "home") {
-      mode = "home";
-      restUntil = performance.now() + 3000;
-      planStroll();
-      return;
-    }
-    mode = "perched";
-    const [min, max] = PERCH_FOR;
-    timers.perch = window.setTimeout(
-      () => mode === "perched" && goHome(),
-      min + Math.random() * (max - min),
-    );
   }
 
   // Strolls happen only when it may play, and never in calm mode
@@ -441,6 +639,19 @@
     {/if}
   </div>
 
+  {#if shadow}
+    <!-- Where it will land if let go -->
+    <div
+      class="pointer-events-none fixed z-30 h-2.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-fg"
+      style:left="{shadow.x}px"
+      style:top="{shadow.y}px"
+      style:opacity={0.32 - shadow.far * 0.18}
+      style:scale={1 - shadow.far * 0.4}
+      aria-hidden="true"
+      transition:fade={{ duration: 120 }}
+    ></div>
+  {/if}
+
   {#if mode !== "home"}
     <!-- Out of the box: strolling, perched, chasing, biting, carried or flying -->
     <div
@@ -466,21 +677,12 @@
         ></div>
       {/if}
       <Sprite
-        tag={mode === "chomp"
-          ? "chomp"
-          : mode === "perched"
-            ? "stand"
-            : mode === "held"
-              ? "held"
-              : mode === "fly"
-                ? chute
-                  ? "float"
-                  : "fall"
-                : "hop"}
+        tag={look}
         scale={SCALE}
         flip={!facingLeft}
         once={mode === "chomp"}
         {...sprite}
+        still={sprite.still || (mode === "jump" && air === "crouch")}
       />
       {#if mode !== "chomp" || grabbedFrom === "out"}
         <button

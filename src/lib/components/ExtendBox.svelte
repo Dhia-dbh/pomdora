@@ -4,16 +4,19 @@
   import Button from "./Button.svelte";
 </script>
 
-<div class="mt-6 rounded-[18px] bg-extra/9 px-5 py-4">
-  <p class="mb-3 font-semibold">Almost done with that last step?</p>
-  <div class="flex justify-center gap-2.5">
+<div
+  class="flex flex-wrap items-center justify-center gap-2.5 rounded-full bg-extra/9 py-1.5 ps-4 pe-1.5"
+>
+  <p class="font-semibold">Almost done with that last step?</p>
+  <div class="flex gap-1.5">
     {#each EXTEND_STEPS as minutes (minutes)}
       <Button
         variant="extra"
+        size="sm"
         disabled={minutes > timer.extraLeft}
         onclick={() => timer.extend(minutes)}
       >
-        +{minutes} min
+        +{minutes}
       </Button>
     {/each}
   </div>

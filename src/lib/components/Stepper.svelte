@@ -8,6 +8,7 @@
     label,
     unit = "min",
     tone = "focus",
+    compact = false,
     onchange,
   }: {
     value: number;
@@ -17,6 +18,7 @@
     label: string;
     unit?: string;
     tone?: "focus" | "break";
+    compact?: boolean; // smaller, for tight spots
     /** Called instead of changing `value`, for values owned elsewhere. */
     onchange?: (delta: number) => void;
   } = $props();
@@ -27,13 +29,14 @@
   }
 
   const button = $derived([
-    "size-[2.6rem] cursor-pointer rounded-full border-[1.5px] text-[1.3rem] font-extrabold focus-ring disabled:cursor-not-allowed disabled:opacity-35",
+    "cursor-pointer rounded-full border-[1.5px] font-extrabold focus-ring disabled:cursor-not-allowed disabled:opacity-35",
+    compact ? "size-8 text-[1.05rem]" : "size-[2.6rem] text-[1.3rem]",
     tone === "break" ? "border-break text-break" : "border-focus text-focus",
   ]);
 </script>
 
 <div
-  class="flex items-center justify-center gap-4"
+  class={["flex items-center justify-center", compact ? "gap-2" : "gap-4"]}
   role="group"
   aria-label={label}
 >
@@ -47,7 +50,10 @@
     −
   </button>
   <output
-    class="min-w-20 text-[1.4rem] font-extrabold tabular-nums"
+    class={[
+      "font-extrabold tabular-nums",
+      compact ? "min-w-16 text-[1.05rem]" : "min-w-20 text-[1.4rem]",
+    ]}
     aria-live="polite"
   >
     {value}

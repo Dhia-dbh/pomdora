@@ -28,7 +28,8 @@
   });
 </script>
 
-<div class="relative aspect-square w-[min(23rem,82vw)]">
+<!-- Its size comes from --ring (set by the page to fit the screen) -->
+<div class="relative aspect-square" style:width="var(--ring)">
   <!-- Rotated so the ring starts at 12 o'clock, not at 3 -->
   <svg
     class="size-full -rotate-90 fill-none stroke-10"
@@ -61,12 +62,24 @@
   <AlarmBells />
 
   <div class="absolute inset-0 flex flex-col items-center justify-center">
+    <h1
+      class={[
+        "mb-[0.4em] text-[max(0.85rem,calc(var(--ring)*0.052))] font-semibold",
+        timer.phase === "paused" ? "text-ice" : "text-accent",
+      ]}
+    >
+      {timer.phaseLabel}
+    </h1>
     <p
-      class="text-[clamp(3.5rem,15vw,5.5rem)] leading-none font-extrabold tracking-[-0.02em] tabular-nums"
+      class="text-[calc(var(--ring)*0.235)] leading-none font-extrabold tracking-[-0.02em] tabular-nums"
       role="timer"
     >
       <Odometer text={formatTime(timer.displayMs)} />
     </p>
-    <p class="mt-2 min-h-[1.5em] text-[0.95rem] text-muted">{subTime}</p>
+    <p
+      class="mt-[0.5em] min-h-[1.5em] text-[max(0.78rem,calc(var(--ring)*0.043))] text-muted"
+    >
+      {subTime}
+    </p>
   </div>
 </div>

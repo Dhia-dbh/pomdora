@@ -3,12 +3,14 @@
   import { timer } from "$lib/timer.svelte";
   import Card from "./Card.svelte";
 
-  const meterHead = "mb-2 flex justify-between gap-4 text-[0.92rem]";
-  const marks = "flex min-h-3.5 flex-wrap gap-1.5";
+  let { plain = false }: { plain?: boolean } = $props();
+
+  const meterHead = "mb-1.5 flex justify-between gap-4 text-[0.88rem]";
+  const marks = "flex min-h-3 flex-wrap gap-1.5";
 </script>
 
-<Card title="This session's budget">
-  <div class="grid gap-[1.1rem]">
+<Card title="This session's budget" {plain}>
+  <div class="grid gap-3">
     <div>
       <div class={meterHead}>
         <span class="font-semibold">Extra time</span>

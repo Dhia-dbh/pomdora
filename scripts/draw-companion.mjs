@@ -452,6 +452,53 @@ anim("stand", [
   [standing("happy", "open"), 500],
 ]);
 
+// Picked up, thrown, and floating down under its parachute
+anim("held", [
+  [(f) => tomato(f, 16, 18, { eyes: "wide", mouth: "open", arms: "up" }), 160],
+  [
+    (f) =>
+      tomato(f, 16, 19, {
+        rx: 6,
+        ry: 7,
+        eyes: "wide",
+        mouth: "open",
+        arms: "up",
+      }),
+    160,
+  ],
+]);
+anim("fall", [
+  [
+    (f) =>
+      tomato(f, 16, 20, {
+        rx: 6,
+        ry: 7,
+        eyes: "wide",
+        mouth: "chomp",
+        arms: "up",
+      }),
+    90,
+  ],
+  [
+    (f) =>
+      tomato(f, 16, 20, {
+        rx: 7,
+        ry: 6,
+        eyes: "wide",
+        mouth: "open",
+        arms: "up",
+      }),
+    90,
+  ],
+]);
+anim("float", [
+  [
+    (f) => tomato(f, 16, 22, { eyes: "happy", mouth: "smile", arms: "up" }),
+    500,
+  ],
+  [(f) => tomato(f, 16, 22, { eyes: "happy", mouth: "open", arms: "up" }), 500],
+]);
+
 // ---------- Box skins: the same frames, other colours ----------
 const SKINS = {
   wood: {},
@@ -658,6 +705,57 @@ const json = {
 writeFileSync(
   new URL("tomato.json", out),
   JSON.stringify(json, null, 2) + "\n",
+);
+
+// ---------- The parachute: drawn above the tomato's raised hands ----------
+// Its bottom edge (y = 23) meets the hands, at y = 17 of a "float" frame.
+function parachute(f, sway) {
+  const panels = ["#ff6f5e", "#ffffff"];
+  for (let y = 0; y <= 8; y++) {
+    const half = Math.round(Math.sqrt(1 - ((8 - y) / 9) ** 2) * 13);
+    for (let x = 16 - half; x <= 16 + half; x++) {
+      const edge = y === 8 || x === 16 - half || x === 16 + half;
+      f.set(
+        x + sway,
+        y + 1,
+        edge ? C.line : panels[Math.floor((x + 13) / 4) % 2],
+      );
+    }
+  }
+  // Strings from the canopy's rim down to the hands
+  for (const [from, to] of [
+    [4, 7],
+    [11, 9],
+    [21, 23],
+    [28, 25],
+  ]) {
+    for (let y = 10; y <= 23; y++) {
+      const t = (y - 10) / 13;
+      f.set(Math.round(from + sway + (to - from - sway) * t), y, "#c9c3d6");
+    }
+  }
+}
+const chute = sheetPng(
+  [0, 1].map((sway) => {
+    const f = new Frame(SIZE, 24);
+    parachute(f, sway);
+    return f;
+  }),
+  2,
+);
+writeFileSync(new URL("parachute.png", out), chute.png);
+writeFileSync(
+  new URL("parachute.json", out),
+  JSON.stringify(
+    {
+      frames: [0, 1].map((i) =>
+        asepriteFrame(`parachute ${i}.aseprite`, i * SIZE, 0, SIZE, 24, 500),
+      ),
+      meta: asepriteMeta("parachute.png", chute.width, chute.height, {}),
+    },
+    null,
+    2,
+  ) + "\n",
 );
 
 const hatCells = Object.values(HATS).map((draw) => {

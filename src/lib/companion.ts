@@ -46,6 +46,12 @@ export const SAYINGS = {
     "Look at you go! 🌱",
     "A whole session. Proud of you! 🍅",
   ],
+  landed: [
+    "Wheee! 🪂",
+    "Safe and sound!",
+    "Again! Again! 😄",
+    "What a view up there!",
+  ],
   hello: [
     "Hi! 👋",
     "I believe in you! ✨",
@@ -154,4 +160,93 @@ export function pickPerch(
       Math.hypot(s.x - home.x, s.y - home.y) > 120,
   );
   return far.length ? far[Math.floor(random() * far.length)] : null;
+}
+
+// ---------- Throwing it: a little physics ----------
+
+/** Where the tomato's feet are, how fast it moves, and its parachute. */
+export interface Body {
+  x: number;
+  y: number;
+  vx: number; // px per second
+  vy: number; // px per second, down is positive
+  chute: boolean;
+}
+
+export const PHYSICS = {
+  gravity: 1800, // px/s²
+  airDrag: 0.35, // share of the sideways speed lost per second
+  bounce: 0.5, // walls and ceiling give back half the speed
+  chuteAbove: 150, // the parachute opens when falling from higher than this
+  chuteSpeed: 110, // falling speed under the parachute
+  chuteDrag: 4, // how quickly the parachute slows it down
+  floorBounce: 0.3, // a hard landing without parachute bounces a bit
+  maxSpeed: 2600, // no faster than this (a hard flick)
+};
+
+/** The screen: where the feet can go. */
+export interface World {
+  left: number;
+  right: number;
+  top: number;
+  floor: number;
+}
+
+/** One small step of flight. `landed`: on the floor, at rest. */
+export function stepBody(
+  b: Body,
+  dt: number,
+  world: World,
+): { body: Body; landed: boolean } {
+  let { x, y, vx, vy, chute } = b;
+  // Falling from high up? Out comes the parachute
+  if (!chute && vy > 0 && world.floor - y > PHYSICS.chuteAbove) chute = true;
+  if (chute) {
+    const slow = Math.min(1, PHYSICS.chuteDrag * dt);
+    vy += (PHYSICS.chuteSpeed - vy) * slow;
+    vx -= vx * slow;
+  } else {
+    vy += PHYSICS.gravity * dt;
+    vx -= vx * PHYSICS.airDrag * dt;
+  }
+  x += vx * dt;
+  y += vy * dt;
+  // The edges of the screen
+  if (x < world.left || x > world.right) {
+    x = Math.min(world.right, Math.max(world.left, x));
+    vx = -vx * PHYSICS.bounce;
+  }
+  if (y < world.top) {
+    y = world.top;
+    vy = Math.abs(vy) * PHYSICS.bounce;
+  }
+  let landed = false;
+  if (y >= world.floor) {
+    y = world.floor;
+    if (!chute && vy > 500) {
+      vy = -vy * PHYSICS.floorBounce; // boing
+    } else {
+      landed = true;
+      vx = vy = 0;
+      chute = false;
+    }
+  }
+  return { body: { x, y, vx, vy, chute }, landed };
+}
+
+/** The speed of a throw, from the last moves of the finger or mouse. */
+export function throwSpeed(samples: { x: number; y: number; t: number }[]): {
+  vx: number;
+  vy: number;
+} {
+  const recent = samples.filter(
+    (s) => s.t >= samples[samples.length - 1].t - 100,
+  );
+  if (recent.length < 2) return { vx: 0, vy: 0 };
+  const a = recent[0];
+  const b = recent[recent.length - 1];
+  const dt = Math.max(1, b.t - a.t) / 1000;
+  const clamp = (v: number) =>
+    Math.max(-PHYSICS.maxSpeed, Math.min(PHYSICS.maxSpeed, v));
+  return { vx: clamp((b.x - a.x) / dt), vy: clamp((b.y - a.y) / dt) };
 }

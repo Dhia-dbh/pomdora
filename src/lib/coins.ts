@@ -13,7 +13,6 @@ export const WELCOME_GIFT = 20;
 export const PRICES = {
   freeze: 40,
   pass: 15, // the "Good enough pass": finish in the last 20 %
-  patch: 10, // heals a bitten cursor on the spot
 } as const;
 
 /** The pass can be used once this much of the planned session is done. */

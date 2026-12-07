@@ -103,17 +103,14 @@ describe("keeping a bite", () => {
     expect((await load()).bitten).toBe(true);
   });
 
-  test("a patch heals it right away, for a few coins", async () => {
+  test("Patch me heals it right away, for free, as often as you like", async () => {
     localStorage.clear();
     const cursor = await load();
-    const { wallet } = await import("$lib/wallet.svelte");
-    const { PRICES } = await import("$lib/coins");
-    cursor.bite(true);
-    expect(cursor.patch()).toBe(false); // no coins yet
-    wallet.earn(PRICES.patch, "test");
-    expect(cursor.patch()).toBe(true);
-    expect(cursor.bitten).toBe(false);
-    expect(wallet.balance).toBe(0);
-    expect(cursor.patch()).toBe(false); // nothing left to patch
+    for (const lasting of [true, false, true]) {
+      cursor.bite(lasting);
+      cursor.patch();
+      expect(cursor.bitten).toBe(false);
+    }
+    expect((await load()).bitten).toBe(false);
   });
 });

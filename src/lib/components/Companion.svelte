@@ -6,8 +6,12 @@
     approach,
     homeMood,
     pickPerch,
+    stepBody,
+    throwSpeed,
     withName,
+    type Body,
   } from "$lib/companion";
+  import chuteSheet from "$lib/companion/parachute.png";
   import { cursor } from "$lib/cursor.svelte";
   import { pick } from "$lib/format";
   import { calmMotion, settings } from "$lib/settings.svelte";
@@ -32,13 +36,35 @@
   const STROLL_EVERY = [20_000, 45_000];
   const PERCH_FOR = [6_000, 12_000];
 
-  type Mode = "home" | "walk" | "perched" | "chase" | "chomp";
+  type Mode =
+    | "home"
+    | "walk"
+    | "perched"
+    | "chase"
+    | "chomp"
+    | "held" // carried by a finger or the mouse
+    | "fly"; // thrown: falling, maybe under its parachute
   let mode = $state<Mode>("home");
   let pos = $state({ x: 0, y: 0 });
   let target: { x: number; y: number } | "home" = "home";
   let facingLeft = $state(true);
   let oneShot = $state<string | null>(null); // played once at home
   let speech = $state("");
+  let body: Body = { x: 0, y: 0, vx: 0, vy: 0, chute: false };
+  let chute = $state(false); // the parachute is open
+  let sway = $state(0); // degrees, swinging under the parachute
+  let usedChute = false;
+
+  /** A press on the companion: a tap, or the start of carrying it. */
+  let grab: {
+    id: number;
+    from: { x: number; y: number };
+    offset: { x: number; y: number };
+    samples: { x: number; y: number; t: number }[];
+    dragging: boolean;
+  } | null = null;
+  /** Which button holds the press (it must stay on the page until let go). */
+  let grabbedFrom = $state<"home" | "out" | null>(null);
 
   let home = $state<HTMLDivElement>();
   let pointer = { x: -1e4, y: -1e4, safe: false };
@@ -199,6 +225,21 @@
           facingLeft = next.x <= pos.x;
           pos = next;
         }
+      } else if (mode === "fly") {
+        const world = {
+          left: SIZE / 2,
+          right: innerWidth - SIZE / 2,
+          top: 30 * SCALE,
+          floor: innerHeight - 4,
+        };
+        const { body: next, landed } = stepBody(body, dt, world);
+        body = next;
+        pos = { x: next.x, y: next.y };
+        chute = next.chute;
+        usedChute ||= next.chute;
+        sway = chute ? Math.sin(now / 380) * 9 : 0;
+        if (Math.abs(next.vx) > 30) facingLeft = next.vx < 0;
+        if (landed) land();
       } else if (mode === "walk") {
         const to = target === "home" ? homeFeet() : target;
         const next = approach(pos, to, WALK_SPEED * dt);
@@ -207,9 +248,81 @@
         if (pos.x === to.x && pos.y === to.y) arrive();
       }
       frame =
-        mode === "walk" || mode === "chase" ? requestAnimationFrame(tick) : 0;
+        mode === "walk" || mode === "chase" || mode === "fly"
+          ? requestAnimationFrame(tick)
+          : 0;
     };
     frame = requestAnimationFrame(tick);
+  }
+
+  /** Back on the ground after a throw: a word, a little rest, then home. */
+  function land(): void {
+    sway = 0;
+    if (usedChute || Math.random() < 0.4) say(pick(SAYINGS.landed));
+    usedChute = false;
+    mode = "perched";
+    timers.perch = window.setTimeout(
+      () => mode === "perched" && goHome(),
+      3000 + Math.random() * 2000,
+    );
+  }
+
+  // ===== Carrying and throwing it (finger or mouse) =====
+  function grabStart(event: PointerEvent, from: "home" | "out"): void {
+    if (event.button > 0) return; // only a plain press
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    const feet = from === "home" ? homeFeet() : pos;
+    const at = { x: event.clientX, y: event.clientY };
+    grab = {
+      id: event.pointerId,
+      from: at,
+      offset: { x: feet.x - at.x, y: feet.y - at.y },
+      samples: [{ ...at, t: performance.now() }],
+      dragging: false,
+    };
+    grabbedFrom = from;
+  }
+
+  function grabMove(event: PointerEvent): void {
+    if (!grab || event.pointerId !== grab.id) return;
+    const at = { x: event.clientX, y: event.clientY };
+    grab.samples = [...grab.samples.slice(-7), { ...at, t: performance.now() }];
+    if (
+      !grab.dragging &&
+      Math.hypot(at.x - grab.from.x, at.y - grab.from.y) > 6
+    ) {
+      // It's a drag, not a tap: pick it up
+      grab.dragging = true;
+      if (mode === "home") pos = homeFeet();
+      clearTimeout(timers.stroll);
+      clearTimeout(timers.perch);
+      mode = "held";
+      chute = false;
+      sway = 0;
+    }
+    if (grab.dragging) {
+      const next = { x: at.x + grab.offset.x, y: at.y + grab.offset.y };
+      if (next.x !== pos.x) facingLeft = next.x < pos.x;
+      pos = next;
+    }
+  }
+
+  function grabEnd(event: PointerEvent): void {
+    if (!grab || event.pointerId !== grab.id) return;
+    const done = grab;
+    grab = null;
+    grabbedFrom = null;
+    if (!done.dragging) return tap();
+    if (calmMotion()) return goHome(); // no flying in calm mode
+    // Let go: thrown with the speed of the last moves (or simply dropped)
+    const { vx, vy } =
+      event.type === "pointercancel"
+        ? { vx: 0, vy: 0 }
+        : throwSpeed(done.samples);
+    body = { x: pos.x, y: pos.y, vx, vy, chute: false };
+    usedChute = false;
+    mode = "fly";
+    run();
   }
 
   function arrive(): void {
@@ -305,12 +418,16 @@
     {:else}
       <Sprite tag="box" scale={SCALE} {...sprite} />
     {/if}
-    {#if mode === "home"}
+    {#if mode === "home" || grabbedFrom === "home"}
       <button
         type="button"
-        class="absolute inset-0 cursor-pointer rounded-[12px] focus-ring"
-        aria-label="Your companion, a tomato. Say hello"
-        onclick={tap}
+        class="absolute inset-0 cursor-grab touch-none rounded-[12px] focus-ring select-none"
+        aria-label="Your companion, a tomato. Say hello, or drag to carry it"
+        onpointerdown={(e) => grabStart(e, "home")}
+        onpointermove={grabMove}
+        onpointerup={grabEnd}
+        onpointercancel={grabEnd}
+        onclick={(e) => e.detail === 0 && tap()}
       ></button>
     {/if}
     {#if speech && mode === "home"}
@@ -325,27 +442,56 @@
   </div>
 
   {#if mode !== "home"}
-    <!-- Out of the box: strolling, perched somewhere, chasing or biting -->
+    <!-- Out of the box: strolling, perched, chasing, biting, carried or flying -->
     <div
       class="fixed z-40"
       style:left="{pos.x - SIZE / 2}px"
       style:top="{pos.y - 30 * SCALE}px"
       style:width="{SIZE}px"
       style:height="{SIZE}px"
+      style:rotate="{sway}deg"
+      style:transform-origin="50% {-12 * SCALE}px"
     >
+      {#if mode === "fly" && chute}
+        <!-- The parachute: its strings end at the raised hands -->
+        <div
+          class="parachute absolute left-0"
+          style:top="{-6 * SCALE}px"
+          style:width="{SIZE}px"
+          style:height="{24 * SCALE}px"
+          style:background-image="url({chuteSheet})"
+          style:background-size="{2 * SIZE}px {24 * SCALE}px"
+          style:--frame="{-SIZE}px"
+          aria-hidden="true"
+        ></div>
+      {/if}
       <Sprite
-        tag={mode === "chomp" ? "chomp" : mode === "perched" ? "stand" : "hop"}
+        tag={mode === "chomp"
+          ? "chomp"
+          : mode === "perched"
+            ? "stand"
+            : mode === "held"
+              ? "held"
+              : mode === "fly"
+                ? chute
+                  ? "float"
+                  : "fall"
+                : "hop"}
         scale={SCALE}
         flip={!facingLeft}
         once={mode === "chomp"}
         {...sprite}
       />
-      {#if mode === "perched"}
+      {#if mode !== "chomp" || grabbedFrom === "out"}
         <button
           type="button"
-          class="absolute inset-0 cursor-pointer rounded-[12px] focus-ring"
-          aria-label="Your companion, a tomato. Say hello"
-          onclick={tap}
+          class="absolute inset-0 cursor-grab touch-none rounded-[12px] focus-ring select-none"
+          aria-label="Your companion, a tomato. Say hello, or drag to carry it"
+          onpointerdown={(e) => grabStart(e, "out")}
+          onpointermove={grabMove}
+          onpointerup={grabEnd}
+          onpointercancel={grabEnd}
+          onclick={(e) => e.detail === 0 && tap()}
         ></button>
       {/if}
       {#if speech}
@@ -360,3 +506,19 @@
     </div>
   {/if}
 {/if}
+
+<style>
+  .parachute {
+    image-rendering: pixelated;
+    animation: canopy 1s steps(1) infinite;
+  }
+  /* Two frames: the canopy sways a little */
+  @keyframes canopy {
+    0% {
+      background-position: 0 0;
+    }
+    50% {
+      background-position: var(--frame) 0;
+    }
+  }
+</style>

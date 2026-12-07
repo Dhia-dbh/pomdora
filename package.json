@@ -10,7 +10,8 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "draw:companion": "node scripts/draw-companion.mjs"
+    "draw:companion": "node scripts/draw-companion.mjs",
+    "test:online": "ONLINE_TESTS=1 vitest run tests/online.test.ts"
   },
   "repository": {
     "type": "git",
@@ -43,6 +44,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "idb-keyval": "^6.3.0",
     "runed": "^0.38.0"
   }

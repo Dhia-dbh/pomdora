@@ -36,6 +36,8 @@ export const DEFAULT_SETTINGS = {
   companion: true, // the tomato in the corner
   companionHat: "" as HatId | "", // "" = no hat
   companionBox: "wood" as BoxId,
+  nickname: "", // what the companion calls you
+  nicknameAsked: false, // the "What should I call you?" screen was answered
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;

@@ -5,6 +5,7 @@
     SAYINGS,
     approach,
     homeMood,
+    withName,
   } from "$lib/companion";
   import { cursor } from "$lib/cursor.svelte";
   import { pick } from "$lib/format";
@@ -44,6 +45,13 @@
   const playful = $derived(
     settings.current.companion && timer.phase !== "focus",
   );
+
+  /** Now and then, it uses your nickname. */
+  function named(line: string): string {
+    return Math.random() < 0.5
+      ? withName(line, settings.current.nickname)
+      : line;
+  }
 
   function say(text: string): void {
     speech = text;
@@ -157,7 +165,7 @@
     )
       oneShot = "peek";
     if (phase === "focus-done" && lastPhase === "focus")
-      say(pick(SAYINGS.done));
+      say(named(pick(SAYINGS.done)));
     lastPhase = phase;
   });
 
@@ -182,7 +190,7 @@
   /** On touch screens there's no cursor: a tap gets a hello. */
   function tap(): void {
     oneShot = "cheer";
-    say(pick(SAYINGS.hello));
+    say(named(pick(SAYINGS.hello)));
   }
 </script>
 

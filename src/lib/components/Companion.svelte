@@ -3,6 +3,8 @@
   import {
     FLAVOUR_REACTIONS,
     PHYSICS,
+    crumbBurst,
+    flightPath,
     SAYINGS,
     approach,
     homeMood,
@@ -21,8 +23,10 @@
     type Surface,
   } from "$lib/companion";
   import chuteSheet from "$lib/companion/parachute.png";
+  import { FLAVOURS, HOTSPOT, PIECE_MIDDLE, pieceSvg } from "$lib/cursor";
   import { cursor } from "$lib/cursor.svelte";
   import { pick } from "$lib/format";
+  import { crunch } from "$lib/sound";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { timer } from "$lib/timer.svelte";
   import Sprite from "./Sprite.svelte";
@@ -110,6 +114,73 @@
   let frame = 0;
   let last = 0;
   let timers = { speech: 0, stroll: 0, perch: 0 };
+  const later = new Set<number>(); // the steps of a bite
+
+  // The bite, on screen
+  const TEAR_MS = 240; // the piece hangs on a moment before it flies
+  const CHEWS = 3;
+  const CHEW_MS = 670; // one chomp animation
+  const CRUMB_MS = 650;
+  type Path = { x: number; y: number }[];
+  let made = 0; // ids for the pieces on screen
+  let chewing = $state(false);
+  let morsel = $state<{
+    id: number;
+    at: { x: number; y: number };
+    path: Path;
+    ms: number;
+    src: string;
+  } | null>(null);
+  let snap = $state<{ id: number; x: number; y: number } | null>(null);
+  let crumbs = $state<
+    { id: number; at: { x: number; y: number }; path: Path; colour: string }[]
+  >([]);
+
+  /** Plays a flight along `path` (offsets from where the element starts). */
+  function fly(
+    node: HTMLElement,
+    o: {
+      path: Path;
+      ms: number;
+      hold?: number;
+      spin?: number;
+      grow?: number;
+      fade?: boolean;
+      done?: () => void;
+    },
+  ) {
+    const hold = (o.hold ?? 0) / o.ms; // a share of the time spent in place
+    const last = o.path.length - 1;
+    const frames: Keyframe[] = [];
+    if (hold > 0) {
+      // Torn off: a little shake before it goes
+      frames.push(
+        { offset: 0, transform: "translate(0, 0) rotate(0deg) scale(1)" },
+        {
+          offset: hold * 0.5,
+          transform: "translate(2px, -2px) rotate(-14deg) scale(1.5)",
+        },
+      );
+    }
+    o.path.forEach((p, i) => {
+      const k = i / last;
+      // Grows on the way (closer to you), and shrinks into the mouth
+      const scale = o.grow
+        ? 1 + o.grow * Math.sin(Math.PI * k) - 0.6 * k * k
+        : 1;
+      frames.push({
+        offset: hold + (1 - hold) * k,
+        transform: `translate(${p.x}px, ${p.y}px) rotate(${(o.spin ?? 0) * k}deg) scale(${scale})`,
+        opacity: o.fade ? 1 - k * k : 1,
+      });
+    });
+    const animation = node.animate(frames, {
+      duration: o.ms,
+      fill: "forwards",
+    });
+    animation.onfinish = () => o.done?.();
+    return { destroy: () => animation.cancel() };
+  }
 
   const mood = $derived(
     homeMood(timer.phase, timer.extensionUsed, timer.extraLeft),
@@ -300,12 +371,93 @@
     run();
   }
 
-  function bite(): void {
+  // ===== Eating: a bite is a little event =====
+  /** Runs `fn` after `ms`, unless the companion goes away first. */
+  function after(ms: number, fn: () => void): void {
+    const id = window.setTimeout(() => {
+      later.delete(id);
+      fn();
+    }, ms);
+    later.add(id);
+  }
+
+  /**
+   * CHOMP: the piece is torn off the cursor and flies into its mouth,
+   * where it gets chewed (crumbs, crunches), then a word on the flavour.
+   */
+  function bite(opening?: string): void {
     if (!cursor.bite()) return;
-    say(FLAVOUR_REACTIONS[settings.current.cursor]);
+    const flavour = cursor.flavour;
     if (mode === "home") pos = homeFeet();
     mode = "chomp";
-    setTimeout(() => goHome(), 750);
+    chewing = false;
+    clearTimeout(timers.perch);
+    if (calmMotion()) {
+      // Calm: one chomp, no flying piece or crumbs
+      say(opening ?? FLAVOUR_REACTIONS[flavour]);
+      return after(750, goHome);
+    }
+    if (opening) say(opening);
+    const mouth = { x: pos.x, y: pos.y - 6 * SCALE };
+    const { fill, rim } = FLAVOURS[flavour];
+    let flight = 0;
+    const seen =
+      pointer.x >= 0 &&
+      pointer.y >= 0 &&
+      pointer.x <= innerWidth &&
+      pointer.y <= innerHeight;
+    if (seen) {
+      // The piece starts exactly where it was on the cursor
+      const corner = { x: pointer.x - HOTSPOT.x, y: pointer.y - HOTSPOT.y };
+      const start = {
+        x: corner.x + PIECE_MIDDLE.x,
+        y: corner.y + PIECE_MIDDLE.y,
+      };
+      const arc = jumpArc(start, mouth);
+      morsel = {
+        id: ++made,
+        at: corner,
+        path: flightPath(arc, arc.time),
+        ms: TEAR_MS + arc.time * 1000,
+        src: `data:image/svg+xml,${encodeURIComponent(pieceSvg(flavour))}`,
+      };
+      snap = { id: made, x: pointer.x, y: pointer.y };
+      sprinkle(start, 4, [fill, rim]);
+      flight = morsel.ms;
+      after(900, () => (snap = null));
+    }
+    // In the mouth: a few chews, crumbs flying, then a word on the taste
+    after(flight, () => {
+      morsel = null;
+      chewing = true;
+      if (!opening) say(pick(SAYINGS.chew));
+      for (let i = 0; i < CHEWS; i++) {
+        after(i * CHEW_MS, () => {
+          crunch();
+          sprinkle(mouth, 6, [fill, rim, fill]);
+        });
+      }
+    });
+    after(flight + CHEWS * CHEW_MS, () => {
+      chewing = false;
+      say(FLAVOUR_REACTIONS[flavour]);
+      after(900, goHome);
+    });
+  }
+
+  /** A few pixel crumbs from a point, falling away. */
+  function sprinkle(
+    from: { x: number; y: number },
+    count: number,
+    colours: string[],
+  ): void {
+    const fresh = crumbBurst(count).map((v, i) => ({
+      id: ++made,
+      at: from,
+      path: flightPath(v, CRUMB_MS / 1000, 8, PHYSICS.gravity * 0.6),
+      colour: colours[i % colours.length],
+    }));
+    crumbs = [...crumbs, ...fresh];
   }
 
   /** A stroll: off to the top of a card, the clock, or the floor. */
@@ -544,7 +696,10 @@
     else clearTimeout(timers.stroll);
     if (!playful && mode === "perched") goHome(); // back to the clock for focus
   });
-  $effect(() => () => Object.values(timers).forEach(clearTimeout));
+  $effect(() => () => {
+    Object.values(timers).forEach(clearTimeout);
+    later.forEach(clearTimeout);
+  });
 
   // The admin panel (dev server only) can send it on a stroll right away
   $effect(() => {
@@ -580,8 +735,7 @@
       Date.now() - hiddenAt > 10_000 &&
       !cursor.bitten
     ) {
-      bite();
-      say(SAYINGS.caught);
+      bite(SAYINGS.caught);
     }
   }
 
@@ -639,6 +793,56 @@
     {/if}
   </div>
 
+  {#if morsel}
+    {@const m = morsel}
+    <!-- The bitten piece of the cursor, on its way into the mouth -->
+    {#key m.id}
+      <img
+        class="pointer-events-none fixed z-50 size-8 max-w-none select-none"
+        style:left="{m.at.x}px"
+        style:top="{m.at.y}px"
+        style:transform-origin="{PIECE_MIDDLE.x}px {PIECE_MIDDLE.y}px"
+        src={m.src}
+        alt=""
+        use:fly={{
+          path: m.path,
+          ms: m.ms,
+          hold: TEAR_MS,
+          spin: -260,
+          grow: 1.6,
+        }}
+      />
+    {/key}
+  {/if}
+  {#if snap}
+    {#key snap.id}
+      <p
+        class="chomp pointer-events-none fixed z-50 -translate-x-1/2 text-[1.35rem] font-black tracking-[0.02em] text-focus"
+        style:left="{snap.x + 14}px"
+        style:top="{snap.y - 46}px"
+        aria-hidden="true"
+      >
+        CHOMP!
+      </p>
+    {/key}
+  {/if}
+  {#each crumbs as c (c.id)}
+    <span
+      class="pointer-events-none fixed z-50 size-[5px] rounded-[1px]"
+      style:left="{c.at.x}px"
+      style:top="{c.at.y}px"
+      style:background={c.colour}
+      use:fly={{
+        path: c.path,
+        ms: CRUMB_MS,
+        spin: 180,
+        fade: true,
+        done: () => (crumbs = crumbs.filter((x) => x.id !== c.id)),
+      }}
+      aria-hidden="true"
+    ></span>
+  {/each}
+
   {#if shadow}
     <!-- Where it will land if let go -->
     <div
@@ -680,7 +884,7 @@
         tag={look}
         scale={SCALE}
         flip={!facingLeft}
-        once={mode === "chomp"}
+        once={mode === "chomp" && !chewing}
         {...sprite}
         still={sprite.still || (mode === "jump" && air === "crouch")}
       />
@@ -714,6 +918,36 @@
     image-rendering: pixelated;
     animation: canopy 1s steps(1) infinite;
   }
+  /* "CHOMP!" pops out at the cursor, then floats away */
+  .chomp {
+    -webkit-text-stroke: 5px var(--bg);
+    paint-order: stroke fill;
+    animation: chomp 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  @keyframes chomp {
+    0% {
+      opacity: 0;
+      scale: 0.3;
+      rotate: -18deg;
+    }
+    25% {
+      opacity: 1;
+      scale: 1.15;
+      rotate: -8deg;
+    }
+    70% {
+      opacity: 1;
+      scale: 1;
+      translate: -50% -6px;
+    }
+    100% {
+      opacity: 0;
+      scale: 1;
+      rotate: -8deg;
+      translate: -50% -18px;
+    }
+  }
+
   /* Two frames: the canopy sways a little */
   @keyframes canopy {
     0% {

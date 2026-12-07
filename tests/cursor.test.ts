@@ -60,3 +60,11 @@ describe("drawing", () => {
     );
   });
 });
+
+test("the bitten piece is the cursor, cut to the bite marks", async () => {
+  const { pieceSvg, FLAVOURS } = await import("$lib/cursor");
+  const svg = pieceSvg("strawberry");
+  expect(svg).toContain("clip-path");
+  expect(svg).toContain(FLAVOURS.strawberry.fill);
+  expect(svg).toContain(FLAVOURS.strawberry.rim);
+});

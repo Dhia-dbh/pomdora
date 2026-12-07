@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MINUTE } from "$lib/format";
 import { history } from "$lib/history.svelte";
-import { session } from "$lib/settings.svelte";
+import { plans } from "$lib/plans.svelte";
 import { Timer } from "$lib/timer.svelte";
 
 vi.mock("$lib/sound", () => ({ chime: vi.fn(), unlockAudio: vi.fn() }));
@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 7, 9, 0));
   localStorage.clear();
   history.sessions = [];
-  session.current = 25;
+  plans.select("classic");
   timer = new Timer();
 });
 
@@ -31,8 +31,8 @@ afterEach(() => {
 });
 
 describe("Timer", () => {
-  test("starts a focus session of the chosen length", () => {
-    session.current = 50;
+  test("starts a focus session of the chosen plan", () => {
+    plans.select("deep");
     timer.primaryAction();
     expect(timer.phase).toBe("focus");
     expect(timer.remaining).toBe(50 * MINUTE);
@@ -84,9 +84,9 @@ describe("Timer", () => {
   });
 
   test("the break grows with the time worked and stays between 3 and 30", () => {
-    session.current = 60;
+    plans.select("deep"); // 50 min focus, 10 min break
     timer.startFocus();
-    timer.extend(5);
+    timer.extend(15);
     wait(65 * MINUTE);
     expect(timer.phase).toBe("focus-done");
     expect(timer.breakMinutes).toBe(13);
@@ -146,12 +146,57 @@ describe("Timer", () => {
     expect(history.today.sessions).toBe(1);
   });
 
-  test("can't change the session length while a session runs", () => {
+  test("can't change the plan while a session runs", () => {
     timer.startFocus();
-    timer.setSession(50);
-    expect(session.current).toBe(25);
+    timer.setPlan("deep");
+    expect(timer.plan.id).toBe("classic");
     timer.reset();
-    timer.setSession(50);
-    expect(session.current).toBe(50);
+    timer.setPlan("deep");
+    expect(timer.plan.id).toBe("deep");
+  });
+
+  test("every 4th session is followed by a long break", () => {
+    const kinds: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      timer.startFocus();
+      wait(25 * MINUTE);
+      kinds.push(`${timer.breakKind} ${timer.breakMinutes}`);
+      timer.startBreak();
+      wait(timer.breakMinutes * MINUTE);
+    }
+    expect(kinds).toEqual([
+      "short 5",
+      "short 5",
+      "short 5",
+      "long 15",
+      "short 5",
+    ]);
+  });
+
+  test("the cycle dots fill up and start over after the long break", () => {
+    const seen: number[] = [timer.cycleDone];
+    for (let i = 0; i < 4; i++) {
+      timer.startFocus();
+      wait(25 * MINUTE);
+      timer.startBreak();
+      seen.push(timer.cycleDone);
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4]); // all 4 filled during the long break
+    wait(15 * MINUTE);
+    expect(timer.cycleDone).toBe(0);
+    expect(timer.phaseLabel).toBe("Break's over");
+  });
+
+  test("a long break is labelled as such", () => {
+    for (let i = 0; i < 3; i++) {
+      timer.startFocus();
+      wait(25 * MINUTE);
+      timer.reset(); // finished, counted, no break
+    }
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(timer.primaryLabel).toBe("Start 15-min long break");
+    timer.startBreak();
+    expect(timer.phaseLabel).toBe("Long break");
   });
 });

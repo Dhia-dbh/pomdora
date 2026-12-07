@@ -14,9 +14,13 @@ export const MINUTES_PER_PAUSE = 25;
 /** The extension buttons appear when this many minutes are left. */
 export const SHOW_EXTEND_BEFORE_END_MINUTES = 2;
 
-export const BREAK_MIN = 3;
+/** How short and how long each kind of break can be set, in minutes. */
+export const BREAK_LIMITS = {
+  short: { min: 3, max: 30 },
+  long: { min: 5, max: 60 },
+} as const;
 
-export const BREAK_MAX = 30;
+export type BreakKind = keyof typeof BREAK_LIMITS;
 
 /**
  * Extra time for one session: half the session, rounded down to
@@ -35,11 +39,27 @@ export function pauseBudget(sessionMinutes: number): number {
 }
 
 /**
- * The break is one fifth of the time actually worked, at least 5 min.
- *   25 -> 5   50 -> 10   65 -> 13   90 -> 18
+ * The break grows with the time actually worked, in proportion to the
+ * plan: a 5-min break for 25 min becomes 7 min after 35 min of work.
+ *   (5, 25, 25) -> 5   (5, 25, 35) -> 7   (15, 25, 35) -> 21
  */
-export function breakLength(workedMinutes: number): number {
-  return Math.max(5, Math.round(workedMinutes / 5));
+export function breakLength(
+  planBreak: number,
+  planFocus: number,
+  workedMinutes: number,
+): number {
+  return Math.round((planBreak * workedMinutes) / planFocus);
+}
+
+/**
+ * Which break follows a session: every `longEvery`-th one is long.
+ * `finishedToday` counts the sessions finished before this one.
+ */
+export function breakKindAfter(
+  finishedToday: number,
+  longEvery: number,
+): BreakKind {
+  return (finishedToday + 1) % longEvery === 0 ? "long" : "short";
 }
 export function compareBreak(
   chosen: number,

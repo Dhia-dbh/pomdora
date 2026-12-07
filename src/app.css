@@ -204,3 +204,6 @@
 [data-cursor] :disabled {
   cursor: not-allowed !important;
 }
+[data-motion="calm"] ::backdrop {
+  animation-duration: 0.01ms !important;
+}

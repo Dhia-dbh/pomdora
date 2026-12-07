@@ -1,6 +1,7 @@
 <script lang="ts">
   import { nav } from "$lib/nav.svelte";
   import CalendarDialog from "./calendar/CalendarDialog.svelte";
+  import AccountDialog from "./online/AccountDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
   import ShopDialog from "./shop/ShopDialog.svelte";
   import SoundsDialog from "./SoundsDialog.svelte";
@@ -12,6 +13,9 @@
 />
 <ShopDialog
   bind:open={() => nav.isOpen("shop"), (o) => nav.setOpen("shop", o)}
+/>
+<AccountDialog
+  bind:open={() => nav.isOpen("account"), (o) => nav.setOpen("account", o)}
 />
 <SoundsDialog
   bind:open={() => nav.isOpen("sounds"), (o) => nav.setOpen("sounds", o)}

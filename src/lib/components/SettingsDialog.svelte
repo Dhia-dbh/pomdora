@@ -1,0 +1,62 @@
+<script lang="ts">
+  import { settings } from "$lib/settings.svelte";
+  import Choice from "./Choice.svelte";
+  import Dialog from "./Dialog.svelte";
+  import Stepper from "./Stepper.svelte";
+  import Switch from "./Switch.svelte";
+
+  let { open = $bindable(false) }: { open?: boolean } = $props();
+
+  const s = $derived(settings.current);
+
+  const section =
+    "mt-5 mb-1 text-[0.8rem] font-extrabold tracking-wider text-muted uppercase first:mt-0";
+</script>
+
+<Dialog bind:open title="Settings">
+  <h3 class={section}>Alarm</h3>
+  <Choice
+    label="The alarm rings for"
+    bind:value={s.alarmSeconds}
+    options={[
+      [5, "5 s"],
+      [10, "10 s"],
+      [30, "30 s"],
+      [0, "Until I stop it"],
+    ]}
+  />
+  <Switch
+    bind:checked={s.autoBreak}
+    hint="The alarm still rings, so you know it's time to stop."
+  >
+    Start the break by itself
+  </Switch>
+  <Switch bind:checked={s.autoFocus}>Start the next session by itself</Switch>
+  <Switch
+    bind:checked={s.autoExtend}
+    hint="Once per session, from your extra-time budget."
+  >
+    Add 5 extra minutes when focus ends
+  </Switch>
+
+  <h3 class={section}>Streak</h3>
+  <p class="py-2 font-semibold">Shortest session that keeps your streak</p>
+  <Stepper
+    label="Streak minimum"
+    bind:value={s.streakMinimum}
+    min={5}
+    max={90}
+    step={5}
+  />
+
+  <h3 class={section}>Motion</h3>
+  <Choice
+    label="Animations"
+    bind:value={s.motion}
+    options={[
+      ["system", "Like my system"],
+      ["reduced", "Calm"],
+      ["full", "Lively"],
+    ]}
+  />
+</Dialog>

@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MINUTE } from "$lib/format";
 import { history } from "$lib/history.svelte";
+import { toasts } from "$lib/notify.svelte";
 import { plans } from "$lib/plans.svelte";
 import { DEFAULT_SETTINGS, settings } from "$lib/settings.svelte";
 import { chime } from "$lib/sound";
@@ -305,5 +306,74 @@ describe("Streak", () => {
       outcome: "abandoned",
     });
     expect(fresh.streak.todayCounts).toBe(false);
+  });
+});
+
+describe("Notifications", () => {
+  const sent: { body?: string; tag?: string }[] = [];
+
+  beforeEach(() => {
+    sent.length = 0;
+    toasts.list = [];
+    // A browser that allows notifications, with Pomdora's tab hidden
+    vi.stubGlobal(
+      "Notification",
+      class {
+        static permission = "granted";
+        onclick = null;
+        constructor(_title: string, options: { body?: string; tag?: string }) {
+          sent.push(options);
+        }
+      },
+    );
+    Object.defineProperty(document, "hidden", {
+      value: true,
+      configurable: true,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(document, "hidden", {
+      value: false,
+      configurable: true,
+    });
+  });
+
+  test("the end of a session shows a toast and a desktop notification", () => {
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(toasts.list.at(-1)?.text).toMatch(/Session done/);
+    expect(sent).toEqual([expect.objectContaining({ tag: "focus-end" })]);
+  });
+
+  test("no desktop notification while the tab is visible", () => {
+    Object.defineProperty(document, "hidden", {
+      value: false,
+      configurable: true,
+    });
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(toasts.list).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+  });
+
+  test("each kind can be switched off", () => {
+    settings.current.notify["break-end"] = false;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.startBreak();
+    wait(5 * MINUTE);
+    expect(sent.map((n) => n.tag)).toEqual(["focus-end"]);
+  });
+
+  test("a heads-up 30 seconds before a pause ends, once", () => {
+    timer.startFocus();
+    timer.pause();
+    wait(2 * MINUTE);
+    expect(sent).toHaveLength(0);
+    wait(31 * 1000);
+    wait(1000);
+    expect(sent).toEqual([expect.objectContaining({ tag: "pause-ending" })]);
   });
 });

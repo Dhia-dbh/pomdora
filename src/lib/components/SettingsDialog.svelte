@@ -1,6 +1,7 @@
 <script lang="ts">
   import { settings } from "$lib/settings.svelte";
   import Choice from "./Choice.svelte";
+  import NotifySettings from "./NotifySettings.svelte";
   import SoundSettings from "./SoundSettings.svelte";
   import Dialog from "./Dialog.svelte";
   import Stepper from "./Stepper.svelte";
@@ -42,6 +43,9 @@
 
   <h3 class={section}>Sounds</h3>
   <SoundSettings />
+
+  <h3 class={section}>Desktop notifications</h3>
+  <NotifySettings />
 
   <h3 class={section}>Streak</h3>
   <p class="py-2 font-semibold">Shortest session that keeps your streak</p>

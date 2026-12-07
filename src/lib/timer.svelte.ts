@@ -24,7 +24,13 @@ import {
 import { MINUTE, pick } from "./format";
 import { history, type Outcome } from "./history.svelte";
 import { plans, type Plan } from "./plans.svelte";
+import { settings } from "./settings.svelte";
 import { chime } from "./sound";
+
+/** While the alarm rings, it chimes again this often. */
+const CHIME_EVERY_MS = 2500;
+
+type AlarmKind = "focus-end" | "break-end";
 
 export type Phase =
   "idle" | "focus" | "paused" | "focus-done" | "break" | "break-done";
@@ -41,6 +47,11 @@ export class Timer {
   breakMinutes = $state(5); // the break the user will take
   recommendedBreak = $state(5);
   breakKind = $state<BreakKind>("short");
+  ringing = $state(false); // the alarm is going off
+  #ringKind: AlarmKind = "focus-end";
+  #ringUntil = 0; // when the alarm stops by itself
+  #nextChime = 0;
+  #autoExtended = false; // the automatic +5 happens once per session
   #extensionsCount = 0; // how often "+" was pressed this session
   #startedAt = 0; // when this focus session started
   #focusEndedAt = 0; // when its focus time (extra time included) ran out
@@ -140,6 +151,7 @@ export class Timer {
   }
 
   #clearSession(): void {
+    this.#autoExtended = false;
     this.pausesUsed = 0;
     this.extensionUsed = 0;
     this.#extensionsCount = 0;
@@ -201,6 +213,7 @@ export class Timer {
 
   extend(minutes: number): void {
     if (minutes > this.extraLeft) return; // not enough budget
+    this.stopAlarm();
     if (this.phase === "focus-done") {
       this.endTime = this.#clock() + minutes * MINUTE; // already over: overtime starts now
       this.phase = "focus";
@@ -218,6 +231,7 @@ export class Timer {
   }
 
   reset(): void {
+    this.stopAlarm();
     if (this.phase === "focus" || this.phase === "paused") {
       this.#saveSession("abandoned");
     } else if (this.phase === "focus-done") {
@@ -266,6 +280,7 @@ export class Timer {
 
   /** The big button (and the Space key). */
   primaryAction(): void {
+    this.stopAlarm();
     switch (this.phase) {
       case "idle":
       case "break-done":
@@ -281,15 +296,55 @@ export class Timer {
     }
   }
 
+  // ===== The alarm =====
+  #ring(kind: AlarmKind): void {
+    const now = this.#clock();
+    const seconds = settings.current.alarmSeconds;
+    this.ringing = true;
+    this.#ringKind = kind;
+    this.#ringUntil = seconds > 0 ? now + seconds * 1000 : Infinity;
+    this.#nextChime = now + CHIME_EVERY_MS;
+    chime(kind);
+  }
+
+  stopAlarm(): void {
+    this.ringing = false;
+  }
+
+  /** Focus time is up: extend, start the break, or wait, as the settings say. */
+  #focusTimeUp(): void {
+    const { autoExtend, autoBreak } = settings.current;
+    if (autoExtend && !this.#autoExtended && this.extraLeft >= 5) {
+      this.#autoExtended = true;
+      this.extend(5);
+      this.message = "5 more minutes, as you asked. Finish that thought. ✍️";
+      return;
+    }
+    this.finishFocus();
+    this.#ring("focus-end");
+    if (autoBreak) this.startBreak();
+  }
+
+  #breakTimeUp(): void {
+    this.finishBreak();
+    this.#ring("break-end");
+    if (settings.current.autoFocus) this.startFocus();
+  }
+
   // ===== The tick: runs 4 times per second =====
   tick(): void {
     const now = this.#clock();
+    if (this.ringing && now >= this.#ringUntil) {
+      this.stopAlarm();
+    } else if (this.ringing && now >= this.#nextChime) {
+      chime(this.#ringKind);
+      this.#nextChime = now + CHIME_EVERY_MS;
+    }
+
     if (this.phase === "focus" && now >= this.endTime) {
-      this.finishFocus();
-      chime("focus-end");
+      this.#focusTimeUp();
     } else if (this.phase === "break" && now >= this.endTime) {
-      this.finishBreak();
-      chime("break-end");
+      this.#breakTimeUp();
     } else if (this.phase === "paused" && now >= this.pauseEndsAt) {
       this.resume(true); // the 3 minutes are over
     }

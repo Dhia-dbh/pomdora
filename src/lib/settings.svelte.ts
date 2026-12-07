@@ -1,10 +1,44 @@
 // ==========================================================
 // settings.svelte.ts: the user's choices, remembered between visits.
 // ==========================================================
+import { prefersReducedMotion } from "svelte/motion";
 import { persisted } from "./persisted.svelte";
 
 /** The minutes one "+" button adds. */
 export const EXTEND_STEPS = [5, 10] as const;
+
+export type Motion = "system" | "reduced" | "full";
+
+/** Every option in the settings panel, with its default. */
+export const DEFAULT_SETTINGS = {
+  alarmSeconds: 10, // how long the alarm rings; 0 = until it's stopped
+  autoBreak: false, // start the break when focus ends
+  autoFocus: false, // start the next session when the break ends
+  autoExtend: false, // add 5 extra minutes once, when focus ends
+  streakMinimum: 25, // the shortest session that keeps a streak going
+  motion: "system" as Motion,
+};
+
+export type Settings = typeof DEFAULT_SETTINGS;
+
+/** The saved settings. Options added in later versions get their default. */
+export const settings = persisted<Settings>(
+  "pomdora:settings",
+  DEFAULT_SETTINGS,
+  {
+    serialize: JSON.stringify,
+    deserialize: (raw) => ({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) }),
+  },
+);
+
+/** True when animations should be calm: the user's choice, or the system's. */
+export function calmMotion(): boolean {
+  const { motion } = settings.current;
+  return (
+    motion === "reduced" ||
+    (motion === "system" && prefersReducedMotion.current)
+  );
+}
 
 type ThemeName = "dark" | "light";
 

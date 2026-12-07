@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MINUTE } from "$lib/format";
 import { history } from "$lib/history.svelte";
 import { plans } from "$lib/plans.svelte";
+import { DEFAULT_SETTINGS, settings } from "$lib/settings.svelte";
+import { chime } from "$lib/sound";
 import { Timer } from "$lib/timer.svelte";
 
 vi.mock("$lib/sound", () => ({ chime: vi.fn(), unlockAudio: vi.fn() }));
@@ -23,6 +25,8 @@ beforeEach(() => {
   localStorage.clear();
   history.sessions = [];
   plans.select("classic");
+  settings.current = { ...DEFAULT_SETTINGS };
+  vi.mocked(chime).mockClear();
   timer = new Timer();
 });
 
@@ -198,5 +202,77 @@ describe("Timer", () => {
     expect(timer.primaryLabel).toBe("Start 15-min long break");
     timer.startBreak();
     expect(timer.phaseLabel).toBe("Long break");
+  });
+});
+
+describe("Alarm and automatic settings", () => {
+  test("the alarm rings for the chosen time, chiming again and again", () => {
+    settings.current.alarmSeconds = 10;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(timer.ringing).toBe(true);
+    expect(chime).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 40; i++) wait(250); // 10 seconds
+    expect(timer.ringing).toBe(false);
+    expect(chime).toHaveBeenCalledTimes(4); // at 0, 2.5, 5 and 7.5 s
+  });
+
+  test("'until I stop it' keeps ringing until Stop", () => {
+    settings.current.alarmSeconds = 0;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    wait(10 * MINUTE);
+    expect(timer.ringing).toBe(true);
+    timer.stopAlarm();
+    expect(timer.ringing).toBe(false);
+    expect(timer.phase).toBe("focus-done");
+  });
+
+  test("starting the break or extending stops the alarm", () => {
+    settings.current.alarmSeconds = 0;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.extend(5);
+    expect(timer.ringing).toBe(false);
+    wait(5 * MINUTE);
+    expect(timer.ringing).toBe(true);
+    timer.primaryAction();
+    expect(timer.ringing).toBe(false);
+    expect(timer.phase).toBe("break");
+  });
+
+  test("the break and the next session can start by themselves", () => {
+    settings.current.autoBreak = true;
+    settings.current.autoFocus = true;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(timer.phase).toBe("break");
+    expect(timer.ringing).toBe(true); // still rings, so you know to stop
+    expect(history.sessions).toHaveLength(1);
+    wait(5 * MINUTE);
+    expect(timer.phase).toBe("focus");
+    expect(timer.remaining).toBe(25 * MINUTE);
+  });
+
+  test("5 extra minutes can be added once, by themselves", () => {
+    settings.current.autoExtend = true;
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(timer.phase).toBe("focus");
+    expect(timer.extensionUsed).toBe(5);
+    expect(timer.ringing).toBe(false);
+    wait(5 * MINUTE);
+    expect(timer.phase).toBe("focus-done"); // only once per session
+    expect(timer.extensionUsed).toBe(5);
+  });
+
+  test("settings saved by an older version get the new defaults", async () => {
+    localStorage.setItem("pomdora:settings", '{"autoBreak":true}');
+    vi.resetModules();
+    const fresh = await import("$lib/settings.svelte");
+    expect(fresh.settings.current).toEqual({
+      ...DEFAULT_SETTINGS,
+      autoBreak: true,
+    });
   });
 });

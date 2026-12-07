@@ -25,6 +25,14 @@
 <AccountDialog
   bind:open={() => nav.isOpen("account"), (o) => nav.setOpen("account", o)}
 />
+{#if import.meta.env.DEV}
+  <!-- Admin tools, on the local dev server only (never in the built site) -->
+  {#await import("$lib/dev/AdminDialog.svelte") then { default: AdminDialog }}
+    <AdminDialog
+      bind:open={() => nav.isOpen("admin"), (o) => nav.setOpen("admin", o)}
+    />
+  {/await}
+{/if}
 <SoundsDialog
   bind:open={() => nav.isOpen("sounds"), (o) => nav.setOpen("sounds", o)}
 />

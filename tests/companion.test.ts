@@ -53,29 +53,98 @@ test("it asks for a nickname once, after a finished session, when it's quiet", a
   expect(shouldAskName({ ...base, phase: "break" })).toBe(true);
 });
 
-test("strolls go to the top of a card, or the floor, away from home", async () => {
-  const { pickPerch } = await import("$lib/companion");
-  const screen = { width: 1280, height: 720 };
-  const card = { left: 900, top: 200, width: 300 };
-  const always = (n: number) => () => n;
-  // random() = 0: the first spot, at the card's left edge (+ margin)
-  expect(pickPerch([card], { x: 600, y: 300 }, screen, always(0))).toEqual({
-    x: 940,
-    y: 200,
+describe("surfaces", () => {
+  const card = { left: 900, right: 1180, top: 200 };
+  const floor = { left: 32, right: 1248, top: 714 };
+
+  test("a card's surface is its top edge; the clock's is the top of its circle", async () => {
+    const { surfaceOf, surfaceY } = await import("$lib/companion");
+    const flat = surfaceOf({ left: 880, top: 200, width: 320, height: 100 });
+    expect(flat).toEqual(card); // its feet keep away from the ends
+    const clock = surfaceOf(
+      { left: 500, top: 100, width: 200, height: 200 },
+      true,
+    );
+    expect(surfaceY(clock, 600)).toBe(100); // the very top
+    expect(surfaceY(clock, 660)).toBeCloseTo(120); // lower on the side
+    expect(clock.right).toBe(660); // only the gentle part near the top
   });
-  // random() just under 1: the floor
-  const floor = pickPerch([card], { x: 600, y: 300 }, screen, always(0.99));
-  expect(floor?.y).toBe(714);
-  // A card right next to home is skipped, and so are cards off screen
-  const near = { left: 560, top: 300, width: 100 };
-  const offscreen = { left: 100, top: 900, width: 300 };
-  const spot = pickPerch(
-    [near, offscreen],
-    { x: 600, y: 300 },
-    screen,
-    always(0),
-  );
-  expect(spot?.y).toBe(714);
+
+  test("dropped, it lands on the first surface under it", async () => {
+    const { surfaceBelow } = await import("$lib/companion");
+    expect(surfaceBelow([card, floor], 1000, 100)).toBe(card);
+    expect(surfaceBelow([card, floor], 1000, 300)).toBe(floor); // under the card
+    expect(surfaceBelow([card, floor], 600, 100)).toBe(floor); // beside it
+    expect(surfaceBelow([card, floor], 1000, 205)).toBe(card); // just below its top
+  });
+
+  test("strolls go to a surface, away from home", async () => {
+    const { pickPerch } = await import("$lib/companion");
+    const box = { left: 588, right: 612, top: 300, home: true };
+    const always = (n: number) => () => n;
+    // random() = 0: the first surface (never the box), at its left end
+    expect(
+      pickPerch([box, card, floor], { x: 600, y: 300 }, always(0)),
+    ).toEqual({
+      on: card,
+      x: 900,
+    });
+    // Too close to home: skipped
+    const near = { left: 560, right: 640, top: 300 };
+    expect(pickPerch([near], { x: 600, y: 300 }, always(0))).toBeNull();
+  });
+});
+
+describe("getting home", () => {
+  const box = { left: 588, right: 612, top: 300, home: true };
+  const card = { left: 900, right: 1180, top: 200 };
+  const floor = { left: 32, right: 1248, top: 714 };
+
+  test("from a card, it walks to the edge, then jumps onto its box", async () => {
+    const { route } = await import("$lib/companion");
+    expect(
+      route({ on: card, x: 1100 }, { on: box, x: 600 }, [box, card, floor]),
+    ).toEqual([
+      { walk: 900 },
+      { jump: { x: 612, y: 300 }, onto: box },
+      { walk: 600 },
+    ]);
+  });
+
+  test("too high to jump at once, it climbs from surface to surface", async () => {
+    const { route } = await import("$lib/companion");
+    const step = { left: 700, right: 860, top: 500 };
+    const legs = route({ on: floor, x: 200 }, { on: box, x: 600 }, [
+      box,
+      step,
+      floor,
+    ]);
+    const jumps = legs.filter((l) => "jump" in l);
+    expect(jumps.map((j) => ("jump" in j ? j.onto : null))).toEqual([
+      step,
+      box,
+    ]);
+  });
+
+  test("with nothing to climb on, it makes one big jump", async () => {
+    const { route } = await import("$lib/companion");
+    const legs = route({ on: floor, x: 200 }, { on: box, x: 600 }, [
+      box,
+      floor,
+    ]);
+    expect(legs.filter((l) => "jump" in l)).toHaveLength(1);
+  });
+
+  test("a jump ends exactly where it aims, after going up first", async () => {
+    const { jumpArc, jumpAt } = await import("$lib/companion");
+    const a = { x: 900, y: 200 };
+    const b = { x: 612, y: 300 };
+    const arc = jumpArc(a, b);
+    expect(arc.vy).toBeLessThan(0); // up first
+    const end = jumpAt(a, arc, arc.time);
+    expect(end.x).toBeCloseTo(b.x);
+    expect(end.y).toBeCloseTo(b.y);
+  });
 });
 
 describe("throwing it", () => {
@@ -143,6 +212,29 @@ describe("throwing it", () => {
     expect(path.some((b) => b.vx < 0)).toBe(true);
   });
 
+  test("it lands on a card from above, and passes through it going up", async () => {
+    const { stepBody } = await import("$lib/companion");
+    const card = { left: 500, right: 700, top: 400 };
+    const fall = (body: import("$lib/companion").Body) => {
+      let b = body;
+      for (let i = 0; i < 600; i++) {
+        const step = stepBody(b, 1 / 60, { ...world, surfaces: [card] });
+        b = step.body;
+        if (step.landed) return step;
+      }
+    };
+    const dropped = fall({ x: 600, y: 300, vx: 0, vy: 0, chute: false });
+    expect(dropped?.on).toBe(card);
+    expect(dropped?.body.y).toBe(400);
+    // Thrown up from under the card: through it, and back down onto it
+    const thrown = fall({ x: 600, y: 600, vx: 0, vy: -1400, chute: false });
+    expect(thrown?.on).toBe(card);
+    // Beside the card: the floor
+    const beside = fall({ x: 300, y: 300, vx: 0, vy: 0, chute: false });
+    expect(beside?.on).toBeNull();
+    expect(beside?.body.y).toBe(world.floor);
+  });
+
   test("the throw's speed comes from the last 100 ms of movement", async () => {
     const { throwSpeed } = await import("$lib/companion");
     const samples = [
@@ -158,5 +250,7 @@ describe("throwing it", () => {
     ];
     expect(throwSpeed(flick).vx).toBe(2600); // capped
     expect(throwSpeed([{ x: 0, y: 0, t: 0 }])).toEqual({ vx: 0, vy: 0 });
+    // Moved, then held still before letting go: simply dropped
+    expect(throwSpeed(samples, 900)).toEqual({ vx: 0, vy: 0 });
   });
 });

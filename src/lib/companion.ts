@@ -52,6 +52,7 @@ export const SAYINGS = {
     "Again! Again! 😄",
     "What a view up there!",
   ],
+  home: ["Home sweet home! 📦", "Bullseye! 🎯", "Right back in my box!"],
   hello: [
     "Hi! 👋",
     "I believe in you! ✨",
@@ -122,44 +123,238 @@ export function shouldAskName(o: {
   );
 }
 
-interface Box {
+// ---------- Surfaces: what it can stand on ----------
+
+/**
+ * Something the tomato can stand on: the top edge of a card, the top of
+ * the clock, its box, or the floor. Its feet go from `left` to `right`.
+ * Surfaces are one-way, like in a platform game: it lands on them from
+ * above, and passes through them on the way up.
+ */
+export interface Surface {
   left: number;
-  top: number;
-  width: number;
+  right: number;
+  top: number; // the height of a flat surface
+  /** A round top (the clock): the circle it stands on. */
+  round?: { x: number; y: number; r: number };
+  home?: boolean; // its box: landing here puts it back in
+}
+
+/** Its feet stay this far from the ends of a surface. */
+const EDGE = 20;
+/** On a round top, only the gentle part near the top (share of the radius). */
+const ROUND_CAP = 0.6;
+/** A surface just above its feet still catches it (a drop, not a fall through). */
+const CATCH_BELOW = 8;
+
+/** The surface on top of an element's box. `round`: the top of a circle. */
+export function surfaceOf(
+  rect: { left: number; top: number; width: number; height: number },
+  round = false,
+): Surface {
+  if (round) {
+    const r = rect.width / 2;
+    const c = { x: rect.left + r, y: rect.top + rect.height / 2, r };
+    return {
+      left: c.x - r * ROUND_CAP,
+      right: c.x + r * ROUND_CAP,
+      top: rect.top,
+      round: c,
+    };
+  }
+  return {
+    left: rect.left + EDGE,
+    right: rect.left + rect.width - EDGE,
+    top: rect.top,
+  };
+}
+
+/** Where the feet are on a surface at `x` (screen y). */
+export function surfaceY(s: Surface, x: number): number {
+  if (!s.round) return s.top;
+  const { x: cx, y: cy, r } = s.round;
+  const dx = Math.min(r, Math.abs(x - cx));
+  return cy - Math.sqrt(r * r - dx * dx);
+}
+
+const isOver = (s: Surface, x: number) => x >= s.left && x <= s.right;
+const clamp = (x: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, x));
+const same = (a: Surface, b: Surface) =>
+  a.left === b.left && a.right === b.right && a.top === b.top;
+
+/** The surface it would land on, dropped from (x, y): the first one under it. */
+export function surfaceBelow(
+  surfaces: Surface[],
+  x: number,
+  y: number,
+): Surface | null {
+  let best: Surface | null = null;
+  for (const s of surfaces) {
+    if (!isOver(s, x)) continue;
+    const top = surfaceY(s, x);
+    if (top >= y - CATCH_BELOW && (!best || top < surfaceY(best, x))) {
+      best = s;
+    }
+  }
+  return best;
 }
 
 /**
- * Picks a spot for a stroll: the top edge of one of the `perches` (cards,
- * buttons...), or the bottom of the screen. Only spots on screen, and
- * not too close to home. Null when there's nowhere to go.
+ * Picks a spot for a stroll: somewhere on a surface (a card, the clock,
+ * the floor), not too close to home. Null when there's nowhere to go.
  */
 export function pickPerch(
-  perches: Box[],
+  surfaces: Surface[],
   home: { x: number; y: number },
-  screen: { width: number; height: number },
   random: () => number = Math.random,
-): { x: number; y: number } | null {
-  const MARGIN = 40;
-  const spots: { x: number; y: number }[] = perches
+): { on: Surface; x: number } | null {
+  const spots = surfaces
+    .filter((s) => !s.home)
+    .map((on) => ({ on, x: on.left + random() * (on.right - on.left) }))
     .filter(
-      (p) => p.width > 2 * MARGIN && p.top > 80 && p.top < screen.height - 20,
-    )
-    .map((p) => ({
-      x: p.left + MARGIN + random() * (p.width - 2 * MARGIN),
-      y: p.top,
-    }));
-  // The floor
-  spots.push({
-    x: MARGIN + random() * (screen.width - 2 * MARGIN),
-    y: screen.height - 6,
-  });
-  const far = spots.filter(
-    (s) =>
-      s.x >= MARGIN &&
-      s.x <= screen.width - MARGIN &&
-      Math.hypot(s.x - home.x, s.y - home.y) > 120,
+      ({ on, x }) => Math.hypot(x - home.x, surfaceY(on, x) - home.y) > 120,
+    );
+  return spots.length ? spots[Math.floor(random() * spots.length)] : null;
+}
+
+// ---------- Getting around: walking along surfaces, jumping between them ----------
+
+/** One step of a trip: walk along the surface to `walk`, or jump onto another. */
+export type Leg =
+  { walk: number } | { jump: { x: number; y: number }; onto: Surface };
+
+export const MOVES = {
+  rise: 300, // the highest it can jump up, px
+  reach: 480, // the farthest it can jump sideways, px
+  gap: 28, // it takes off this far beside a surface above it
+  lift: 28, // every jump goes at least this much above its higher end
+};
+
+/**
+ * Where to take off from `a` and where to land on `b`, coming from `x`
+ * and heading for `goal`. Null when the jump is too high or too far
+ * (unless `any`: then it simply makes the big jump).
+ */
+function hop(
+  a: Surface,
+  b: Surface,
+  x: number,
+  goal: number,
+  any = false,
+): { from: number; to: number } | null {
+  const ways: [number, number][] = [];
+  if (b.left > a.right) {
+    ways.push([a.right, b.left]); // b is on the right: from the right end
+  } else if (b.right < a.left) {
+    ways.push([a.left, b.right]);
+  } else {
+    // One above the other
+    const lo = Math.max(a.left, b.left);
+    const hi = Math.min(a.right, b.right);
+    const mid = clamp(x, lo, hi);
+    if (surfaceY(b, mid) < surfaceY(a, mid)) {
+      // b is higher: take off just beside it, and land on its end
+      if (b.left - MOVES.gap >= a.left) ways.push([b.left - MOVES.gap, b.left]);
+      if (b.right + MOVES.gap <= a.right) {
+        ways.push([b.right + MOVES.gap, b.right]);
+      }
+    } else {
+      // b is lower: walk off an end of a
+      if (a.left - MOVES.gap >= b.left) ways.push([a.left, a.left - MOVES.gap]);
+      if (a.right + MOVES.gap <= b.right) {
+        ways.push([a.right, a.right + MOVES.gap]);
+      }
+    }
+    if (ways.length === 0) ways.push([mid, mid]); // straight up, or down
+  }
+  // The way with the least walking
+  const [from, to] = ways.reduce((best, way) =>
+    Math.abs(x - way[0]) + Math.abs(way[1] - goal) <
+    Math.abs(x - best[0]) + Math.abs(best[1] - goal)
+      ? way
+      : best,
   );
-  return far.length ? far[Math.floor(random() * far.length)] : null;
+  const rise = surfaceY(a, from) - surfaceY(b, to);
+  if (!any && (rise > MOVES.rise || Math.abs(to - from) > MOVES.reach)) {
+    return null;
+  }
+  return { from, to };
+}
+
+/**
+ * The way from one spot to another: walks along surfaces and jumps between
+ * them, with as few jumps as possible. When no chain of jumps gets there,
+ * it walks to the best spot and makes one big jump.
+ */
+export function route(
+  start: { on: Surface; x: number },
+  end: { on: Surface; x: number },
+  surfaces: Surface[],
+): Leg[] {
+  type Step = { on: Surface; x: number; legs: Leg[] };
+  const arrive = (s: Step): Leg[] =>
+    s.x === end.x ? s.legs : [...s.legs, { walk: end.x }];
+  const jump = (
+    s: Step,
+    b: Surface,
+    j: { from: number; to: number },
+  ): Step => ({
+    on: b,
+    x: j.to,
+    legs: [
+      ...s.legs,
+      ...(j.from === s.x ? [] : [{ walk: j.from }]),
+      { jump: { x: j.to, y: surfaceY(b, j.to) }, onto: b },
+    ],
+  });
+
+  const queue: Step[] = [{ ...start, legs: [] }];
+  const seen = [start.on];
+  while (queue.length > 0) {
+    const step = queue.shift()!;
+    if (same(step.on, end.on)) return arrive(step);
+    for (const b of [end.on, ...surfaces]) {
+      if (seen.some((s) => same(s, b))) continue;
+      const j = hop(step.on, b, step.x, end.x);
+      if (!j) continue;
+      seen.push(b);
+      queue.push(jump(step, b, j));
+    }
+  }
+  // Nowhere to step: one big jump
+  const first: Step = { ...start, legs: [] };
+  return arrive(
+    jump(first, end.on, hop(start.on, end.on, start.x, end.x, true)!),
+  );
+}
+
+/**
+ * A jump from `a` to `b`: up in an arc and down onto `b`, under gravity.
+ * Longer jumps go higher. `time` is how long it's in the air, in seconds.
+ */
+export function jumpArc(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): { vx: number; vy: number; time: number } {
+  const g = PHYSICS.gravity;
+  const top = Math.min(a.y, b.y) - MOVES.lift - Math.abs(b.x - a.x) * 0.2;
+  const up = Math.sqrt((2 * (a.y - top)) / g);
+  const down = Math.sqrt((2 * (b.y - top)) / g);
+  const time = up + down;
+  return { vx: (b.x - a.x) / time, vy: -g * up, time };
+}
+
+/** Where a jump from `a` is after `t` seconds. */
+export function jumpAt(
+  a: { x: number; y: number },
+  arc: { vx: number; vy: number },
+  t: number,
+): { x: number; y: number } {
+  return {
+    x: a.x + arc.vx * t,
+    y: a.y + arc.vy * t + (PHYSICS.gravity * t * t) / 2,
+  };
 }
 
 // ---------- Throwing it: a little physics ----------
@@ -184,23 +379,30 @@ export const PHYSICS = {
   maxSpeed: 2600, // no faster than this (a hard flick)
 };
 
-/** The screen: where the feet can go. */
+/** The screen: where the feet can go, and what they can land on. */
 export interface World {
   left: number;
   right: number;
   top: number;
   floor: number;
+  surfaces?: Surface[];
 }
 
-/** One small step of flight. `landed`: on the floor, at rest. */
+/**
+ * One small step of flight. `landed`: at rest, on the surface `on`
+ * (null: the floor).
+ */
 export function stepBody(
   b: Body,
   dt: number,
   world: World,
-): { body: Body; landed: boolean } {
+): { body: Body; landed: boolean; on: Surface | null } {
   let { x, y, vx, vy, chute } = b;
+  const surfaces = world.surfaces ?? [];
   // Falling from high up? Out comes the parachute
-  if (!chute && vy > 0 && world.floor - y > PHYSICS.chuteAbove) chute = true;
+  const below = surfaceBelow(surfaces, x, y);
+  const ground = below ? surfaceY(below, x) : world.floor;
+  if (!chute && vy > 0 && ground - y > PHYSICS.chuteAbove) chute = true;
   if (chute) {
     const slow = Math.min(1, PHYSICS.chuteDrag * dt);
     vy += (PHYSICS.chuteSpeed - vy) * slow;
@@ -220,9 +422,23 @@ export function stepBody(
     y = world.top;
     vy = Math.abs(vy) * PHYSICS.bounce;
   }
+  // The ground: a surface it came down onto from above, or the floor
+  let floor = world.floor;
+  let on: Surface | null = null;
+  if (vy > 0) {
+    for (const s of surfaces) {
+      if (!isOver(s, x)) continue;
+      const top = surfaceY(s, x);
+      const wasAbove = b.y <= surfaceY(s, b.x) + CATCH_BELOW;
+      if (wasAbove && y >= top && top < floor) {
+        floor = top;
+        on = s;
+      }
+    }
+  }
   let landed = false;
-  if (y >= world.floor) {
-    y = world.floor;
+  if (y >= floor) {
+    y = floor;
     if (!chute && vy > 500) {
       vy = -vy * PHYSICS.floorBounce; // boing
     } else {
@@ -231,22 +447,22 @@ export function stepBody(
       chute = false;
     }
   }
-  return { body: { x, y, vx, vy, chute }, landed };
+  return { body: { x, y, vx, vy, chute }, landed, on: landed ? on : null };
 }
 
-/** The speed of a throw, from the last moves of the finger or mouse. */
-export function throwSpeed(samples: { x: number; y: number; t: number }[]): {
-  vx: number;
-  vy: number;
-} {
-  const recent = samples.filter(
-    (s) => s.t >= samples[samples.length - 1].t - 100,
-  );
+/**
+ * The speed of a throw, from the moves of the finger or mouse in the last
+ * 100 ms before letting go (at `at`). Held still, then let go: a drop.
+ */
+export function throwSpeed(
+  samples: { x: number; y: number; t: number }[],
+  at = samples[samples.length - 1].t,
+): { vx: number; vy: number } {
+  const recent = samples.filter((s) => s.t >= at - 100);
   if (recent.length < 2) return { vx: 0, vy: 0 };
   const a = recent[0];
   const b = recent[recent.length - 1];
   const dt = Math.max(1, b.t - a.t) / 1000;
-  const clamp = (v: number) =>
-    Math.max(-PHYSICS.maxSpeed, Math.min(PHYSICS.maxSpeed, v));
-  return { vx: clamp((b.x - a.x) / dt), vy: clamp((b.y - a.y) / dt) };
+  const cap = (v: number) => clamp(v, -PHYSICS.maxSpeed, PHYSICS.maxSpeed);
+  return { vx: cap((b.x - a.x) / dt), vy: cap((b.y - a.y) / dt) };
 }

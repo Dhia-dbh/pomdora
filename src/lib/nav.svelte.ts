@@ -5,7 +5,7 @@ import type { IconName } from "./components/Icon.svelte";
 import { ONLINE } from "./online/client";
 
 export type Panel =
-  "history" | "shop" | "boards" | "account" | "sounds" | "settings";
+  "history" | "shop" | "rooms" | "boards" | "account" | "sounds" | "settings";
 
 export interface NavItem {
   id: Panel | "about";
@@ -20,6 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Online features appear only when a server is set up
   ...(ONLINE
     ? ([
+        { id: "rooms", label: "Study rooms", icon: "door" },
         { id: "boards", label: "Leaderboards", icon: "trophy" },
         { id: "account", label: "Account", icon: "users" },
       ] as const)

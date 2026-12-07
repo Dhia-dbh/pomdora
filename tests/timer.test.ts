@@ -421,3 +421,47 @@ describe("Coins and the Good enough pass", () => {
     expect(timer.phase).toBe("focus");
   });
 });
+
+describe("Study rooms", () => {
+  test("a gate decides whether actions run", () => {
+    const asked: string[] = [];
+    timer.gate = (action) => asked.push(action); // never runs them
+    timer.primaryAction();
+    expect(asked).toEqual(["start a session"]);
+    expect(timer.phase).toBe("idle");
+    timer.gate = (_action, run) => run();
+    timer.primaryAction();
+    expect(timer.phase).toBe("focus");
+    timer.gate = null;
+  });
+
+  test("a snapshot from the room is taken on, and saves my session when it ends", () => {
+    const host = new Timer();
+    host.startFocus();
+    timer.restore(host.snapshot());
+    expect(timer.phase).toBe("focus");
+    expect(timer.remaining).toBe(25 * MINUTE);
+
+    wait(25 * MINUTE);
+    host.tick();
+    host.startBreak(); // the host starts the break...
+    const before = history.sessions.length;
+    timer.restore(host.snapshot()); // ...and I follow
+    expect(timer.phase).toBe("break");
+    expect(history.sessions.length).toBe(before + 1);
+  });
+
+  test("the room's plan replaces my own", () => {
+    timer.planOverride = {
+      id: "room",
+      name: "Room",
+      focus: 40,
+      shortBreak: 8,
+      longBreak: 20,
+      longEvery: 3,
+    };
+    expect(timer.sessionMinutes).toBe(40);
+    timer.planOverride = null;
+    expect(timer.sessionMinutes).toBe(25);
+  });
+});

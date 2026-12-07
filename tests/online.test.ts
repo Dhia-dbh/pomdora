@@ -217,3 +217,110 @@ describe.skipIf(!process.env.ONLINE_TESTS)("leaderboards", () => {
     ).toBeNull();
   });
 });
+
+describe.skipIf(!process.env.ONLINE_TESTS)("study rooms", () => {
+  const plan = { focus: 25, shortBreak: 5, longBreak: 15, longEvery: 4 };
+  const state = { phase: "focus", endTime: Date.now() + 25 * 60_000 };
+
+  async function room(mode: string) {
+    const host = await newUser("Host");
+    const guest = await newUser("Guest");
+    const { data: r, error } = await host.rpc("create_room", {
+      name: "Library",
+      mode,
+      plan,
+    });
+    expect(error).toBeNull();
+    expect(
+      (await guest.rpc("join_room", { code: r.code.toLowerCase() })).error,
+    ).toBeNull();
+    return { host, guest, r };
+  }
+
+  test("together, apart: no shared timer at all", async () => {
+    const { host, r } = await room("apart");
+    const { error } = await host.rpc("set_room_timer", {
+      rid: r.id,
+      timer: state,
+    });
+    expect(error?.message).toMatch(/own timer/);
+  });
+
+  test("host leads: only the host sets the timer", async () => {
+    const { host, guest, r } = await room("host");
+    expect(
+      (await guest.rpc("set_room_timer", { rid: r.id, timer: state })).error
+        ?.message,
+    ).toMatch(/Only the host/);
+    expect(
+      (await host.rpc("set_room_timer", { rid: r.id, timer: state })).error,
+    ).toBeNull();
+    const { data } = await guest
+      .from("rooms")
+      .select("timer")
+      .eq("id", r.id)
+      .single();
+    expect(data?.timer).toMatchObject({ phase: "focus" });
+  });
+
+  test("anyone can: every member sets the timer, outsiders can't", async () => {
+    const { guest, r } = await room("anyone");
+    expect(
+      (await guest.rpc("set_room_timer", { rid: r.id, timer: state })).error,
+    ).toBeNull();
+    const outsider = await newUser();
+    expect(
+      (await outsider.rpc("set_room_timer", { rid: r.id, timer: state })).error,
+    ).not.toBeNull();
+    expect(
+      (await outsider.from("rooms").select("id").eq("id", r.id)).data,
+    ).toEqual([]);
+  });
+
+  test("vote: a change needs a majority, and each vote is used once", async () => {
+    const { host, guest, r } = await room("vote");
+    expect(
+      (await host.rpc("set_room_timer", { rid: r.id, timer: state })).error
+        ?.message,
+    ).toMatch(/vote/);
+
+    const { data: p } = await host.rpc("propose", {
+      rid: r.id,
+      action: "pause",
+    });
+    expect(p.passed).toBe(false); // 1 of 2 isn't more than half
+    expect(
+      (
+        await host.rpc("set_room_timer", {
+          rid: r.id,
+          timer: state,
+          proposal: p.id,
+        })
+      ).error,
+    ).not.toBeNull();
+
+    const { data: passed } = await guest.rpc("vote", {
+      proposal: p.id,
+      yes: true,
+    });
+    expect(passed).toBe(true);
+    expect(
+      (
+        await host.rpc("set_room_timer", {
+          rid: r.id,
+          timer: state,
+          proposal: p.id,
+        })
+      ).error,
+    ).toBeNull();
+    expect(
+      (
+        await host.rpc("set_room_timer", {
+          rid: r.id,
+          timer: state,
+          proposal: p.id,
+        })
+      ).error,
+    ).not.toBeNull();
+  });
+});

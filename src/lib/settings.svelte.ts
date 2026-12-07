@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS = {
   layout: "rail" as Layout, // where the sidebar lives
   cursor: "classic" as Flavour,
   systemCursor: false, // use the computer's own cursor instead
+  companion: true, // the tomato in the corner
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;

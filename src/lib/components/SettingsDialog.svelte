@@ -64,6 +64,12 @@
   <ThemePicker />
   <p class="pt-3 font-semibold">Cursor</p>
   <CursorPicker />
+  <Switch
+    bind:checked={s.companion}
+    hint="A tomato in the corner who cheers you on, and sometimes bites your cursor."
+  >
+    Show the companion
+  </Switch>
   <Choice
     label="Menu"
     bind:value={s.layout}

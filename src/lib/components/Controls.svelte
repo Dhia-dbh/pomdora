@@ -4,7 +4,9 @@
 </script>
 
 <div class="flex flex-wrap justify-center gap-3">
+  <!-- The companion's chase stops here: it's the safe zone -->
   <Button
+    data-safe-zone
     disabled={timer.primaryDisabled}
     onclick={() => timer.primaryAction()}
   >

@@ -2,7 +2,7 @@
 // The streak rules: length, best run, freezes and colour levels.
 // ==========================================================
 import { describe, expect, test } from "vitest";
-import { addDays, daysBetween, weekStart } from "$lib/dates";
+import { addDays, daysBetween, isWeekend, weekOf, weekStart } from "$lib/dates";
 import {
   applyFreezes,
   bestStreak,
@@ -28,6 +28,28 @@ describe("dates", () => {
     expect(daysBetween("2026-12-01", TODAY)).toBe(6);
     expect(weekStart("2026-12-13")).toBe(TODAY); // Sunday -> Monday
     expect(weekStart(TODAY)).toBe(TODAY);
+  });
+
+  test("weeks can start on Monday or Sunday", () => {
+    expect(weekStart(TODAY, "sunday")).toBe("2026-12-06");
+    expect(weekStart("2026-12-06", "sunday")).toBe("2026-12-06");
+    expect(weekStart("2026-12-12", "sunday")).toBe("2026-12-06"); // Saturday
+    expect(weekOf("2026-12-10")).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+    ]);
+    expect(weekOf("2026-12-10", "sunday")[0]).toBe("2026-12-06");
+  });
+
+  test("weekends are Saturday and Sunday", () => {
+    expect(isWeekend("2026-12-12")).toBe(true);
+    expect(isWeekend("2026-12-13")).toBe(true);
+    expect(isWeekend(TODAY)).toBe(false);
   });
 });
 

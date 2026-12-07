@@ -52,6 +52,7 @@ export const SAYINGS = {
     "Again! Again! 😄",
     "What a view up there!",
   ],
+  chew: ["Nom, nom, nom…", "*crunch crunch*", "Mmm… 😋"],
   home: ["Home sweet home! 📦", "Bullseye! 🎯", "Right back in my box!"],
   hello: [
     "Hi! 👋",
@@ -465,4 +466,33 @@ export function throwSpeed(
   const dt = Math.max(1, b.t - a.t) / 1000;
   const cap = (v: number) => clamp(v, -PHYSICS.maxSpeed, PHYSICS.maxSpeed);
   return { vx: cap((b.x - a.x) / dt), vy: cap((b.y - a.y) / dt) };
+}
+
+// ---------- Eating: the bitten piece and the crumbs ----------
+
+/**
+ * Points along a flight from (0, 0) at speed `v`, under gravity `g`:
+ * `steps` + 1 points, evenly spaced in time over `time` seconds.
+ */
+export function flightPath(
+  v: { vx: number; vy: number },
+  time: number,
+  steps = 12,
+  g = PHYSICS.gravity,
+): { x: number; y: number }[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = (time * i) / steps;
+    return { x: v.vx * t, y: v.vy * t + (g * t * t) / 2 };
+  });
+}
+
+/** Crumbs flying out of its mouth: a little spray, upwards and outwards. */
+export function crumbBurst(
+  count: number,
+  random: () => number = Math.random,
+): { vx: number; vy: number }[] {
+  return Array.from({ length: count }, () => ({
+    vx: (random() - 0.5) * 320,
+    vy: -(80 + random() * 220),
+  }));
 }

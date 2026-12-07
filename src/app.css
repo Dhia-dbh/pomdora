@@ -80,3 +80,12 @@
     outline-offset: 3px;
   }
 }
+
+/* "Calm" motion (the setting, or the system's reduced motion): no movement */
+[data-motion="calm"] *,
+[data-motion="calm"] *::before,
+[data-motion="calm"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

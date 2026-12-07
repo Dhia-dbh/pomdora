@@ -21,6 +21,8 @@
     trophy:
       "M8 4.5h8v5a4 4 0 0 1-8 0ZM8 6.5H5a3 3 0 0 0 3 3.5M16 6.5h3a3 3 0 0 1-3 3.5M12 13.5V17M8.5 20h7M10 17h4v3h-4Z",
     bag: "M5 8.5h14l-1 11.5H6ZM9 8.5V7a3 3 0 0 1 6 0v1.5",
+    bandage:
+      "M4.6 14.8 14.8 4.6a3.25 3.25 0 0 1 4.6 4.6L9.2 19.4a3.25 3.25 0 0 1-4.6-4.6ZM11.3 8.1l4.6 4.6M8.1 11.3l4.6 4.6M12 12h.01",
   } as const;
 
   export type IconName = keyof typeof ICONS;

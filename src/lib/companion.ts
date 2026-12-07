@@ -37,7 +37,17 @@ export const FLAVOUR_REACTIONS: Record<Flavour, string> = {
 };
 
 export const SAYINGS = {
-  caught: "Caught you! 😄 Back to it, you've got this.",
+  // Back to the tab in the middle of focus: a bite, and a friendly nudge
+  caught: [
+    "Caught you! 😄 Back to focus, I'll call you when it's time.",
+    "Nom! That's for peeking. 😋 Focus, and I'll ring when you're done.",
+    "Gotcha! 🍅 Stay with your work, I'll call you for the break.",
+  ],
+  // A bite during a session is kept until focus heals it
+  keep: [
+    "I'll keep this bite till you focus it back! 😋",
+    "Focus, and your cursor grows back. Promise! 🌱",
+  ],
   safe: "Safe! Good choice. Let's focus. 🍅",
   tooFast: "Phew, you're fast! 😮‍💨",
   lick: "Still tasting that last bite… 😋",

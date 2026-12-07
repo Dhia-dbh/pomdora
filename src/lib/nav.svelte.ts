@@ -3,7 +3,7 @@
 // ==========================================================
 import type { IconName } from "./components/Icon.svelte";
 
-export type Panel = "history" | "sounds" | "settings";
+export type Panel = "history" | "shop" | "sounds" | "settings";
 
 export interface NavItem {
   id: Panel | "about";
@@ -14,6 +14,7 @@ export interface NavItem {
 /** The sidebar, top to bottom. Later features add their own entries. */
 export const NAV_ITEMS: NavItem[] = [
   { id: "history", label: "History & streak", icon: "calendar" },
+  { id: "shop", label: "Shop", icon: "bag" },
   { id: "sounds", label: "Sounds", icon: "music" },
   { id: "settings", label: "Settings", icon: "gear" },
   { id: "about", label: "Why these limits?", icon: "info" },

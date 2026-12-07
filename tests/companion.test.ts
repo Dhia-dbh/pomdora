@@ -1,7 +1,7 @@
 // ==========================================================
 // The companion's moods and movement.
 // ==========================================================
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { approach, homeMood } from "$lib/companion";
 
 test("its mood follows the timer", () => {
@@ -76,4 +76,87 @@ test("strolls go to the top of a card, or the floor, away from home", async () =
     always(0),
   );
   expect(spot?.y).toBe(714);
+});
+
+describe("throwing it", () => {
+  const world = { left: 32, right: 1248, top: 64, floor: 714 };
+
+  async function fly(body: import("$lib/companion").Body, seconds = 12) {
+    const { stepBody } = await import("$lib/companion");
+    const path = [body];
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      const { body: next, landed } = stepBody(
+        path[path.length - 1],
+        1 / 60,
+        world,
+      );
+      path.push(next);
+      if (landed) return { path, landed: true };
+    }
+    return { path, landed: false };
+  }
+
+  test("thrown up, it rises, then falls back down and lands", async () => {
+    const { path, landed } = await fly({
+      x: 600,
+      y: 600,
+      vx: 0,
+      vy: -1200,
+      chute: false,
+    });
+    const highest = Math.min(...path.map((b) => b.y));
+    expect(highest).toBeLessThan(300);
+    expect(landed).toBe(true);
+    expect(path.at(-1)?.y).toBe(world.floor);
+  });
+
+  test("from high up, the parachute opens and it floats down gently", async () => {
+    const { path } = await fly({ x: 600, y: 100, vx: 0, vy: 0, chute: false });
+    expect(path.some((b) => b.chute)).toBe(true);
+    const fastest = Math.max(
+      ...path
+        .filter((b) => b.chute)
+        .slice(30)
+        .map((b) => b.vy),
+    );
+    expect(fastest).toBeLessThan(200); // a soft, slow fall
+  });
+
+  test("a short drop lands without a parachute", async () => {
+    const { path, landed } = await fly({
+      x: 600,
+      y: 650,
+      vx: 0,
+      vy: 0,
+      chute: false,
+    });
+    expect(landed).toBe(true);
+    expect(path.some((b) => b.chute)).toBe(false);
+  });
+
+  test("it bounces off the sides of the screen", async () => {
+    const { path } = await fly(
+      { x: 1200, y: 600, vx: 2000, vy: -300, chute: false },
+      1,
+    );
+    expect(Math.max(...path.map((b) => b.x))).toBe(world.right);
+    expect(path.some((b) => b.vx < 0)).toBe(true);
+  });
+
+  test("the throw's speed comes from the last 100 ms of movement", async () => {
+    const { throwSpeed } = await import("$lib/companion");
+    const samples = [
+      { x: 0, y: 0, t: 0 },
+      { x: 100, y: 0, t: 200 },
+      { x: 200, y: -100, t: 250 },
+      { x: 300, y: -200, t: 300 },
+    ];
+    expect(throwSpeed(samples)).toEqual({ vx: 2000, vy: -2000 }); // 200 px in 0.1 s
+    const flick = [
+      { x: 0, y: 0, t: 0 },
+      { x: 1000, y: 0, t: 100 },
+    ];
+    expect(throwSpeed(flick).vx).toBe(2600); // capped
+    expect(throwSpeed([{ x: 0, y: 0, t: 0 }])).toEqual({ vx: 0, vy: 0 });
+  });
 });

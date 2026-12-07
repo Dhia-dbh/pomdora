@@ -61,7 +61,7 @@
   <h3 class={section}>Desktop notifications</h3>
   <NotifySettings />
 
-  <h3 class={section}>Streak</h3>
+  <h3 class={section}>Streak and calendar</h3>
   <p class="py-2 font-semibold">Shortest session that keeps your streak</p>
   <Stepper
     label="Streak minimum"
@@ -69,6 +69,14 @@
     min={5}
     max={90}
     step={5}
+  />
+  <Choice
+    label="Weeks start on"
+    bind:value={s.weekStarts}
+    options={[
+      ["monday", "Monday"],
+      ["sunday", "Sunday"],
+    ]}
   />
 
   <h3 class={section}>Look</h3>

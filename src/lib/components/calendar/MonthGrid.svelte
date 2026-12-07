@@ -1,7 +1,15 @@
 <script lang="ts">
-  import { addDays, dayKey, daysBetween, fromKey, weekStart } from "$lib/dates";
+  import {
+    addDays,
+    dayKey,
+    daysBetween,
+    fromKey,
+    weekOf,
+    weekStart,
+  } from "$lib/dates";
   import { formatMinutes } from "$lib/format";
   import { totals, type SessionRecord } from "$lib/history.svelte";
+  import { settings } from "$lib/settings.svelte";
   import { dayLevel } from "$lib/streak";
   import { streak } from "$lib/streak.svelte";
   import Icon from "../Icon.svelte";
@@ -18,19 +26,25 @@
     selected: string;
   } = $props();
 
-  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const first = $derived(settings.current.weekStarts);
+  // The weekday names, in order from the first day of the week
+  const weekdays = $derived(
+    weekOf(dayKey(), first).map((day) =>
+      fromKey(day).toLocaleDateString(undefined, { weekday: "short" }),
+    ),
+  );
   /** Colour strength per level: 0 (none) to 4 (your best day). */
   const STRENGTH = [0, 22, 45, 70, 100];
 
   const today = dayKey();
-  const first = $derived(month.slice(0, 8) + "01");
+  const firstOfMonth = $derived(month.slice(0, 8) + "01");
 
-  // Whole weeks, Monday to Sunday, covering the month
+  // Whole weeks covering the month
   const days = $derived.by(() => {
-    const d = fromKey(first);
+    const d = fromKey(firstOfMonth);
     const last = dayKey(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-    const start = weekStart(first);
-    const end = addDays(weekStart(last), 6); // the Sunday after the last day
+    const start = weekStart(firstOfMonth, first);
+    const end = addDays(weekStart(last, first), 6); // the end of the last week
     return Array.from({ length: daysBetween(start, end) + 1 }, (_, i) =>
       addDays(start, i),
     );
@@ -38,7 +52,7 @@
 </script>
 
 <div class="grid grid-cols-7 gap-1.5 text-center" role="grid">
-  {#each WEEKDAYS as day (day)}
+  {#each weekdays as day (day)}
     <div class="pb-1 text-[0.75rem] font-bold text-muted" role="columnheader">
       {day}
     </div>
@@ -46,7 +60,7 @@
   {#each days as day (day)}
     {@const minutes = totals(byDay.get(day) ?? []).focusMinutes}
     {@const level = dayLevel(minutes, bestMinutes)}
-    {@const inMonth = day.slice(0, 7) === first.slice(0, 7)}
+    {@const inMonth = day.slice(0, 7) === firstOfMonth.slice(0, 7)}
     {@const frozen = streak.isFrozen(day)}
     <button
       type="button"

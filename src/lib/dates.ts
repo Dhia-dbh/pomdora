@@ -29,8 +29,23 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / 86_400_000);
 }
 
-/** The Monday of the week a day is in. */
-export function weekStart(key: string): string {
-  const weekday = (fromKey(key).getDay() + 6) % 7; // Monday = 0
+export type WeekStart = "monday" | "sunday";
+
+/** The first day of the week a day is in: its Monday (or its Sunday). */
+export function weekStart(key: string, first: WeekStart = "monday"): string {
+  const shift = first === "monday" ? 6 : 0;
+  const weekday = (fromKey(key).getDay() + shift) % 7; // days since the first
   return addDays(key, -weekday);
+}
+
+/** The 7 days of the week a day is in. */
+export function weekOf(key: string, first: WeekStart = "monday"): string[] {
+  const start = weekStart(key, first);
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+/** Saturday or Sunday. */
+export function isWeekend(key: string): boolean {
+  const weekday = fromKey(key).getDay();
+  return weekday === 0 || weekday === 6;
 }

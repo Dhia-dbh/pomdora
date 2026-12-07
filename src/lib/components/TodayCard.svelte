@@ -20,7 +20,7 @@
     ["Sessions", today.sessions, ""],
     ["Focus", today.focusMinutes, "min"],
     [
-      "Extra time",
+      plain ? "Extra time" : "Extra",
       today.extraMinutes + (live ? timer.extensionUsed : 0),
       "min",
     ],
@@ -28,18 +28,32 @@
   ]);
 </script>
 
+<!-- One row of four in the side column (it's short on room), two by two
+     in a dialog -->
 <Card title="Today" {plain}>
-  <dl class="grid grid-cols-2 gap-2">
+  <dl class={["grid gap-2", plain ? "grid-cols-2" : "grid-cols-4 gap-1.5"]}>
     {#each stats as [label, value, unit] (label)}
-      <div class="rounded-[12px] bg-bg px-3 py-2">
-        <dd class="text-[1.15rem] font-extrabold tabular-nums">
+      <div
+        class={["rounded-[12px] bg-bg", plain ? "px-3 py-2" : "px-2 py-1.5"]}
+      >
+        <dd
+          class={[
+            "font-extrabold whitespace-nowrap tabular-nums",
+            plain ? "text-[1.15rem]" : "text-[1.05rem]",
+          ]}
+        >
           <CountUp {value} />{#if unit}<span
-              class="ms-1 text-[0.8rem] font-semibold text-muted"
+              class={[
+                "font-semibold text-muted",
+                plain ? "ms-1 text-[0.8rem]" : "ms-0.5 text-[0.7rem]",
+              ]}
             >
               {unit}
             </span>{/if}
         </dd>
-        <dt class="text-[0.8rem] text-muted">{label}</dt>
+        <dt class={["text-muted", plain ? "text-[0.8rem]" : "text-[0.72rem]"]}>
+          {label}
+        </dt>
       </div>
     {/each}
   </dl>

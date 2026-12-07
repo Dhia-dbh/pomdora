@@ -2,7 +2,8 @@
 
 /* ===== Colours, switched by data-theme on <html> =====
    Every theme fills the same roles: coral = focus, mint = break,
-   amber = extra time, ice blue = paused or frozen. All text pairs meet
+   amber = extra time, ice blue = paused or frozen, and a shade between
+   red and purple for weekends (never the focus coral). All text pairs meet
    WCAG AA (4.5:1 for text, 3:1 for the role colours on surfaces).
    Any element can carry data-theme, which is how the picker previews. */
 
@@ -18,6 +19,7 @@
   --break: #7dd3a8;
   --extra: #ffd166;
   --ice: #8ecae6;
+  --weekend: #ff7a93;
   --on-color: #17162a;
   color-scheme: dark;
 }
@@ -34,6 +36,7 @@
   --break: #1c7650;
   --extra: #8f5f00;
   --ice: #25699a;
+  --weekend: #b8183f;
   --on-color: #ffffff;
   color-scheme: light;
 }
@@ -50,6 +53,7 @@
   --break: #8fe0b0;
   --extra: #ffcc66;
   --ice: #8fd3ef;
+  --weekend: #ff7d9c;
   --on-color: #121a16;
   color-scheme: dark;
 }
@@ -66,6 +70,7 @@
   --break: #a8c983;
   --extra: #e8bb52;
   --ice: #86cbbf;
+  --weekend: #ff7480;
   --on-color: #1c1410;
   color-scheme: dark;
 }
@@ -82,6 +87,7 @@
   --break: #4ef0a8;
   --extra: #ffd23f;
   --ice: #6ad7ff;
+  --weekend: #d98cff;
   --on-color: #120b24;
   color-scheme: dark;
 }
@@ -98,6 +104,7 @@
   --break: #1a7550;
   --extra: #8f5e00;
   --ice: #226a98;
+  --weekend: #a8204f;
   --on-color: #ffffff;
   color-scheme: light;
 }
@@ -114,6 +121,7 @@
   --break: #6fe0c0;
   --extra: #ffd27a;
   --ice: #9ad8ff;
+  --weekend: #ee8ee0;
   --on-color: #0b1a24;
   color-scheme: dark;
 }
@@ -130,6 +138,7 @@
   --color-break: var(--break);
   --color-extra: var(--extra);
   --color-ice: var(--ice);
+  --color-weekend: var(--weekend);
   --color-on-color: var(--on-color);
   /* The current colour: coral, mint during breaks, amber in extra time */
   --color-accent: var(--accent);

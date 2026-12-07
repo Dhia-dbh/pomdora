@@ -2,6 +2,7 @@
   import { streakText } from "$lib/copy";
   import { addDays, dayKey, fromKey, weekStart } from "$lib/dates";
   import { history, totals } from "$lib/history.svelte";
+  import { settings } from "$lib/settings.svelte";
   import { MAX_FREEZES } from "$lib/streak";
   import { streak } from "$lib/streak.svelte";
   import Choice from "../Choice.svelte";
@@ -14,6 +15,7 @@
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
   let view = $state<"month" | "week">("month");
+  const first = $derived(settings.current.weekStarts);
   let selected = $state(dayKey());
   // The month or week on screen: any day inside it
   let shown = $state(dayKey());
@@ -29,7 +31,7 @@
           month: "long",
           year: "numeric",
         })
-      : `Week of ${fromKey(weekStart(shown)).toLocaleDateString(undefined, { day: "numeric", month: "long" })}`,
+      : `Week of ${fromKey(weekStart(shown, first)).toLocaleDateString(undefined, { day: "numeric", month: "long" })}`,
   );
 
   function move(step: number): void {
@@ -46,7 +48,7 @@
   // No looking into the future
   const atEnd = $derived(
     view === "week"
-      ? weekStart(shown) >= weekStart(dayKey())
+      ? weekStart(shown, first) >= weekStart(dayKey(), first)
       : shown.slice(0, 7) >= dayKey().slice(0, 7),
   );
 </script>
@@ -101,7 +103,7 @@
   {#if view === "month"}
     <MonthGrid month={shown} {byDay} {bestMinutes} bind:selected />
   {:else}
-    <WeekGrid start={weekStart(shown)} {byDay} bind:selected />
+    <WeekGrid start={weekStart(shown, first)} {byDay} bind:selected />
   {/if}
 
   <DayDetails day={selected} sessions={byDay.get(selected) ?? []} />

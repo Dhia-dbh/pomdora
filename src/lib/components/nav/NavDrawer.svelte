@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { NAV_ITEMS, nav } from "$lib/nav.svelte";
+  import { NAV_ITEMS, REPO_URL, nav } from "$lib/nav.svelte";
   import Icon from "../Icon.svelte";
+  import StarMark from "./StarMark.svelte";
 
   let dialog: HTMLDialogElement;
 
@@ -40,6 +41,16 @@
       </button>
     {/each}
   </nav>
+  <hr class="my-3 border-line" />
+  <a
+    href={REPO_URL}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="flex h-12 items-center gap-3 rounded-[12px] px-3 font-bold text-muted focus-ring hover:bg-bg hover:text-fg"
+  >
+    <StarMark />
+    Star on GitHub
+  </a>
 </dialog>
 
 <style>

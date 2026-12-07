@@ -6,12 +6,15 @@
   import CycleDots from "$lib/components/CycleDots.svelte";
   import ExtendBox from "$lib/components/ExtendBox.svelte";
   import Footer from "$lib/components/Footer.svelte";
+  import NotifyOffer from "$lib/components/NotifyOffer.svelte";
   import PlanCard from "$lib/components/PlanCard.svelte";
   import ProgressRing from "$lib/components/ProgressRing.svelte";
+  import Toaster from "$lib/components/Toaster.svelte";
   import TodayCard from "$lib/components/TodayCard.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
+  import { desktop, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { streak } from "$lib/streak.svelte";
   import { ambient, unlockAudio } from "$lib/sound";
@@ -37,7 +40,7 @@
 
   // A kind word from the streak (a freeze was used, or a fresh start)
   $effect(() => {
-    if (streak.notice && !timer.isRunning) timer.message = streak.notice;
+    if (streak.notice) toasts.show(streak.notice, 8000);
   });
 
   // The motion setting, for CSS: [data-motion="calm"] turns animations down
@@ -144,5 +147,10 @@
   {#if timer.ringing}
     <AlarmBar />
   {/if}
+  <!-- Offered once, when the first session is running -->
+  {#if timer.phase === "focus" && desktop.shouldOffer}
+    <NotifyOffer />
+  {/if}
+  <Toaster />
   <Footer />
 </div>

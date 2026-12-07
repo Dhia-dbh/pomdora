@@ -19,10 +19,11 @@
   <FactList
     rows={[
       ["Sessions", today.sessions],
-      ["Focus time", `${today.focusMinutes} min`],
+      ["Focus time", today.focusMinutes, "min"],
       [
         "Extra time",
-        `${today.extraMinutes + (live ? timer.extensionUsed : 0)} min`,
+        today.extraMinutes + (live ? timer.extensionUsed : 0),
+        "min",
       ],
       ["Pauses", today.pauses + (live ? timer.pausesUsed : 0)],
     ]}

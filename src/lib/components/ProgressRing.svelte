@@ -1,6 +1,8 @@
 <script lang="ts">
   import { formatTime } from "$lib/format";
   import { timer } from "$lib/timer.svelte";
+  import AlarmBells from "./AlarmBells.svelte";
+  import Odometer from "./Odometer.svelte";
 
   const RADIUS = 88;
   const LENGTH = 2 * Math.PI * RADIUS; // the circle's circumference
@@ -45,7 +47,7 @@
     />
     <circle
       class={[
-        timer.phase === "paused" ? "stroke-muted" : "stroke-accent",
+        timer.phase === "paused" ? "stroke-ice" : "stroke-accent",
         ready && "[transition:stroke-dashoffset_0.3s_linear,stroke_0.4s_ease]",
       ]}
       cx="100"
@@ -56,13 +58,14 @@
       style:stroke-dashoffset={LENGTH * (1 - timer.progress)}
     />
   </svg>
+  <AlarmBells />
 
   <div class="absolute inset-0 flex flex-col items-center justify-center">
     <p
       class="text-[clamp(3.5rem,15vw,5.5rem)] leading-none font-extrabold tracking-[-0.02em] tabular-nums"
       role="timer"
     >
-      {formatTime(timer.displayMs)}
+      <Odometer text={formatTime(timer.displayMs)} />
     </p>
     <p class="mt-2 min-h-[1.5em] text-[0.95rem] text-muted">{subTime}</p>
   </div>

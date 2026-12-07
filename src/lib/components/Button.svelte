@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from "svelte/elements";
+  import { float } from "$lib/motion/water";
 
   type Props = HTMLButtonAttributes & {
     variant?: "primary" | "quiet" | "extra";
@@ -16,6 +17,7 @@
 </script>
 
 <button
+  use:float
   type="button"
   class={[
     "min-h-12 cursor-pointer rounded-full px-[1.6rem] font-extrabold focus-ring transition-transform duration-150 active:scale-97 disabled:cursor-not-allowed disabled:opacity-40",

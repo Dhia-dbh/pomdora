@@ -6,7 +6,10 @@
   import CycleDots from "$lib/components/CycleDots.svelte";
   import ExtendBox from "$lib/components/ExtendBox.svelte";
   import Footer from "$lib/components/Footer.svelte";
+  import NavDock from "$lib/components/nav/NavDock.svelte";
+  import NavRail from "$lib/components/nav/NavRail.svelte";
   import NotifyOffer from "$lib/components/NotifyOffer.svelte";
+  import Panels from "$lib/components/Panels.svelte";
   import PlanCard from "$lib/components/PlanCard.svelte";
   import ProgressRing from "$lib/components/ProgressRing.svelte";
   import Toaster from "$lib/components/Toaster.svelte";
@@ -14,6 +17,7 @@
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
+  import { nav } from "$lib/nav.svelte";
   import { desktop, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { streak } from "$lib/streak.svelte";
@@ -43,12 +47,15 @@
     if (streak.notice) toasts.show(streak.notice, 8000);
   });
 
+  // The menu layout, for CSS: floating things make room for it
+  $effect(() => {
+    document.documentElement.dataset.layout = settings.current.layout;
+  });
+
   // The motion setting, for CSS: [data-motion="calm"] turns animations down
   $effect(() => {
     document.documentElement.dataset.motion = calmMotion() ? "calm" : "lively";
   });
-
-  let whyOpen = $state(false);
 
   const accent = $derived(
     timer.phase === "break" || timer.phase === "break-done"
@@ -100,7 +107,10 @@
 <svelte:window {onkeydown} {onpointerdown} />
 <svelte:head><title>{title}</title></svelte:head>
 
-<div class="mx-auto max-w-[68rem] px-6 pt-5 pb-8" style:--accent={accent}>
+<div
+  class="mx-auto max-w-[68rem] px-6 pt-5 pb-8 in-data-[layout=dock]:pb-28 min-[720px]:in-data-[layout=rail]:pl-22"
+  style:--accent={accent}
+>
   <TopBar />
 
   <main
@@ -129,7 +139,7 @@
       <Controls />
 
       {#if timer.phase === "focus-done"}
-        <BreakPicker onwhy={() => (whyOpen = true)} />
+        <BreakPicker onwhy={() => nav.go("about")} />
       {/if}
       {#if timer.showExtend}
         <ExtendBox />
@@ -143,7 +153,7 @@
     </aside>
   </main>
 
-  <WhyLimits bind:open={whyOpen} />
+  <WhyLimits bind:open={nav.whyOpen} />
   {#if timer.ringing}
     <AlarmBar />
   {/if}
@@ -152,5 +162,14 @@
     <NotifyOffer />
   {/if}
   <Toaster />
+
+  <!-- The menu: a rail (a dock on small screens), a drawer, or a dock -->
+  {#if settings.current.layout === "rail"}
+    <NavRail />
+    <div class="min-[720px]:hidden"><NavDock /></div>
+  {:else if settings.current.layout === "dock"}
+    <NavDock />
+  {/if}
+  <Panels />
   <Footer />
 </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { PRICES } from "$lib/coins";
+  import { room } from "$lib/online/room.svelte";
   import { timer } from "$lib/timer.svelte";
   import { wallet } from "$lib/wallet.svelte";
   import Button from "./Button.svelte";
@@ -10,16 +11,25 @@
   <!-- The companion's chase stops here: it's the safe zone -->
   <Button
     data-safe-zone
-    disabled={timer.primaryDisabled}
+    disabled={timer.primaryDisabled || !room.canControl}
+    title={room.canControl
+      ? undefined
+      : "Only the host controls this room's timer"}
     onclick={() => timer.primaryAction()}
   >
     {timer.primaryLabel}
   </Button>
   {#if timer.isRunning}
-    <Button variant="quiet" onclick={() => timer.reset()}>Reset</Button>
+    <Button
+      variant="quiet"
+      disabled={!room.canControl}
+      onclick={() => timer.reset()}
+    >
+      Reset
+    </Button>
   {/if}
   <!-- The "Good enough pass": finish early, in the last 20 % -->
-  {#if timer.canFinishEarly}
+  {#if timer.canFinishEarly && !room.shared}
     <Button
       variant="extra"
       disabled={wallet.balance < PRICES.pass}

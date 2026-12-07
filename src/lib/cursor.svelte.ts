@@ -30,11 +30,16 @@ class Cursor {
     return FLAVOURS[flavour].price === 0 || inventory.owns(`cursor:${flavour}`);
   }
 
+  /** The flavour on screen (a locked one falls back to classic). */
+  get flavour(): Flavour {
+    const { cursor } = settings.current;
+    return this.unlocked(cursor) ? cursor : "classic";
+  }
+
   /** The CSS cursor to use, or "" for the system's own. */
   get css(): string {
-    const { cursor, systemCursor } = settings.current;
-    if (systemCursor) return "";
-    return cursorCss(this.unlocked(cursor) ? cursor : "classic", stage.current);
+    if (settings.current.systemCursor) return "";
+    return cursorCss(this.flavour, stage.current);
   }
 
   /** The companion took a bite. Returns false if it was already bitten. */

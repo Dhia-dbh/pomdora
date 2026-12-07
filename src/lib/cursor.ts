@@ -24,6 +24,9 @@ export const FLAVOURS = {
 
 export type Flavour = keyof typeof FLAVOURS;
 
+/** The cursor's tip, the point that clicks. */
+export const HOTSPOT = { x: 4, y: 3 };
+
 /** The cursor's outline, on a 32 × 32 grid. */
 const SHAPE = "M5 3.5 27 16Q17.5 18.5 14.5 28Z";
 
@@ -59,10 +62,34 @@ export function cursorSvg(flavour: Flavour, stage: BiteStage): string {
   );
 }
 
+/**
+ * The piece a bite takes off a whole cursor (what the companion eats):
+ * the cursor itself, cut to the bite marks. Same 32 × 32 grid, so it sits
+ * exactly where it was torn from.
+ */
+export function pieceSvg(flavour: Flavour): string {
+  const { fill, rim } = FLAVOURS[flavour];
+  // The same cuts as the bitten cursor: the fill goes a little deeper
+  const clip = (id: string, extra: number) =>
+    `<clipPath id="${id}">${BITE.map(
+      ([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + extra}"/>`,
+    ).join("")}</clipPath>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">` +
+    `<defs>${clip("a", 0)}${clip("b", 1.8)}</defs>` +
+    `<path d="${SHAPE}" fill="${rim}" stroke="${rim}" stroke-width="5" stroke-linejoin="round" clip-path="url(#a)"/>` +
+    `<path d="${SHAPE}" fill="${fill}" stroke="${fill}" stroke-width="1.6" stroke-linejoin="round" clip-path="url(#b)"/>` +
+    `</svg>`
+  );
+}
+
+/** Where the bitten piece's middle is, on the cursor's 32 × 32 grid. */
+export const PIECE_MIDDLE = { x: 22, y: 23 };
+
 /** A CSS `cursor` value, with the hotspot on the tip. */
 export function cursorCss(flavour: Flavour, stage: BiteStage): string {
   const url = `data:image/svg+xml,${encodeURIComponent(cursorSvg(flavour, stage))}`;
-  return `url("${url}") 4 3, auto`;
+  return `url("${url}") ${HOTSPOT.x} ${HOTSPOT.y}, auto`;
 }
 
 /**

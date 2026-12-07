@@ -254,3 +254,30 @@ describe("throwing it", () => {
     expect(throwSpeed(samples, 900)).toEqual({ vx: 0, vy: 0 });
   });
 });
+
+describe("eating", () => {
+  test("a flight path starts in place, rises, and falls under gravity", async () => {
+    const { flightPath } = await import("$lib/companion");
+    const path = flightPath({ vx: 100, vy: -600 }, 1, 10, 1200);
+    expect(path).toHaveLength(11);
+    expect(path[0]).toEqual({ x: 0, y: 0 });
+    expect(Math.min(...path.map((p) => p.y))).toBeLessThan(-100); // up first
+    expect(path[10]).toEqual({ x: 100, y: 0 }); // -600 + 600: back down
+  });
+
+  test("crumbs spray upwards and to both sides", async () => {
+    const { crumbBurst } = await import("$lib/companion");
+    const crumbs = crumbBurst(
+      4,
+      (
+        (n) => () =>
+          (n = (n + 0.3) % 1)
+      )(0),
+    );
+    expect(crumbs).toHaveLength(4);
+    expect(crumbs.every((c) => c.vy < 0)).toBe(true);
+    expect(crumbs.some((c) => c.vx < 0) && crumbs.some((c) => c.vx > 0)).toBe(
+      true,
+    );
+  });
+});

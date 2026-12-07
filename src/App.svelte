@@ -17,6 +17,7 @@
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
+  import { cursor } from "$lib/cursor.svelte";
   import { nav } from "$lib/nav.svelte";
   import { desktop, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
@@ -46,6 +47,15 @@
   $effect(() => {
     if (streak.notice) toasts.show(streak.notice, 8000);
   });
+
+  // The cursor (themed, maybe bitten), and focus healing its bite
+  $effect(() => {
+    const root = document.documentElement;
+    const css = cursor.css;
+    if (css) root.style.setProperty("--cursor", css);
+    root.toggleAttribute("data-cursor", !!css);
+  });
+  $effect(() => cursor.track(timer.phase, timer.progress));
 
   // The menu layout, for CSS: floating things make room for it
   $effect(() => {

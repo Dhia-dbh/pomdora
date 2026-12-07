@@ -4,6 +4,7 @@
 import { prefersReducedMotion } from "svelte/motion";
 import type { AlarmSound } from "./audio/alarms";
 import type { AmbientSound } from "./audio/ambient";
+import type { Flavour } from "./cursor";
 import { persisted } from "./persisted.svelte";
 
 /** The minutes one "+" button adds. */
@@ -29,6 +30,8 @@ export const DEFAULT_SETTINGS = {
   notifyOffered: false, // the "only these notifications" card was answered
   motion: "system" as Motion,
   layout: "rail" as Layout, // where the sidebar lives
+  cursor: "classic" as Flavour,
+  systemCursor: false, // use the computer's own cursor instead
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;

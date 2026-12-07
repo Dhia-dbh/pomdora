@@ -2,14 +2,14 @@
   import BreakPicker from "$lib/components/BreakPicker.svelte";
   import BudgetCard from "$lib/components/BudgetCard.svelte";
   import Controls from "$lib/components/Controls.svelte";
+  import CycleDots from "$lib/components/CycleDots.svelte";
   import ExtendBox from "$lib/components/ExtendBox.svelte";
   import Footer from "$lib/components/Footer.svelte";
-  import LengthCard from "$lib/components/LengthCard.svelte";
+  import PlanCard from "$lib/components/PlanCard.svelte";
   import ProgressRing from "$lib/components/ProgressRing.svelte";
   import TodayCard from "$lib/components/TodayCard.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
   import WhyLimits from "$lib/components/WhyLimits.svelte";
-  import { PHASE_LABELS } from "$lib/copy";
   import { formatTime } from "$lib/format";
   import { unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
@@ -28,7 +28,7 @@
 
   const title = $derived(
     timer.isRunning
-      ? `${formatTime(timer.remaining)} · ${PHASE_LABELS[timer.phase]} | Pomdora`
+      ? `${formatTime(timer.remaining)} · ${timer.phaseLabel} | Pomdora`
       : "Pomdora",
   );
 
@@ -80,10 +80,11 @@
           timer.phase === "paused" ? "text-muted" : "text-accent",
         ]}
       >
-        {PHASE_LABELS[timer.phase]}
+        {timer.phaseLabel}
       </h1>
 
       <ProgressRing />
+      <CycleDots />
 
       <p
         class="mt-6 mb-5 min-h-[3.1em] max-w-[26rem] text-lg font-semibold"
@@ -104,7 +105,7 @@
 
     <aside class="grid gap-4">
       <BudgetCard />
-      <LengthCard />
+      <PlanCard />
       <TodayCard />
     </aside>
   </main>

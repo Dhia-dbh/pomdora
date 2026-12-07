@@ -3,23 +3,8 @@
 // ==========================================================
 import { persisted } from "./persisted.svelte";
 
-/** The session lengths a user can choose. */
-export const SESSION_PRESETS = [25, 35, 50, 60, 75, 90] as const;
-
 /** The minutes one "+" button adds. */
 export const EXTEND_STEPS = [5, 10] as const;
-
-const DEFAULT_SESSION = 25;
-
-function isPreset(minutes: number): boolean {
-  return (SESSION_PRESETS as readonly number[]).includes(minutes);
-}
-
-/** The chosen session length in minutes. */
-export const session = persisted("pomdora:session", DEFAULT_SESSION, {
-  serialize: String,
-  deserialize: (raw) => (isPreset(Number(raw)) ? Number(raw) : DEFAULT_SESSION),
-});
 
 type ThemeName = "dark" | "light";
 

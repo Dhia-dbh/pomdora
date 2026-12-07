@@ -4,6 +4,7 @@
 import { describe, expect, test } from "vitest";
 import {
   MAX_SESSION_TOTAL,
+  breakKindAfter,
   breakLength,
   compareBreak,
   extensionBudget,
@@ -37,12 +38,19 @@ describe("budget rules", () => {
     expect(pauseBudget(90)).toBe(3);
   });
 
-  test("break is a fifth of the worked time, at least 5 minutes", () => {
-    expect(breakLength(20)).toBe(5); // the minimum
-    expect(breakLength(25)).toBe(5);
-    expect(breakLength(50)).toBe(10);
-    expect(breakLength(65)).toBe(13); // 50 + 15 extra
-    expect(breakLength(90)).toBe(18);
+  test("the break grows with the time worked, in proportion to the plan", () => {
+    expect(breakLength(5, 25, 25)).toBe(5);
+    expect(breakLength(5, 25, 35)).toBe(7); // 25 + 10 extra
+    expect(breakLength(10, 50, 65)).toBe(13); // 50 + 15 extra
+    expect(breakLength(15, 25, 35)).toBe(21); // a long break grows too
+  });
+
+  test("every Nth session is followed by a long break", () => {
+    expect(breakKindAfter(0, 4)).toBe("short");
+    expect(breakKindAfter(2, 4)).toBe("short");
+    expect(breakKindAfter(3, 4)).toBe("long"); // the 4th
+    expect(breakKindAfter(7, 4)).toBe("long"); // the 8th
+    expect(breakKindAfter(1, 2)).toBe("long");
   });
 
   test("compareBreak says shorter, recommended or longer", () => {
@@ -55,4 +63,19 @@ describe("budget rules", () => {
 test("dayKey formats dates as YYYY-MM-DD", () => {
   expect(dayKey(new Date(2026, 0, 5))).toBe("2026-01-05"); // January is month 0!
   expect(dayKey(new Date(2026, 10, 30))).toBe("2026-11-30");
+});
+
+test("ordinal adds st, nd, rd or th", async () => {
+  const { ordinal } = await import("$lib/format");
+  expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual([
+    "1st",
+    "2nd",
+    "3rd",
+    "4th",
+    "11th",
+    "12th",
+    "13th",
+    "21st",
+    "22nd",
+  ]);
 });

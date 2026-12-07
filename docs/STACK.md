@@ -39,7 +39,7 @@ Decided on 2026-12-07. Use this as the starting point for planning changes.
 | Notifications           | Browser Notification API                                                                                                                |
 | Tests                   | Vitest (port the existing `tests/budget.test.js`)                                                                                       |
 | Deploy                  | GitHub Pages                                                                                                                            |
-| Backend (phase 2)       | Supabase (auth, database, realtime rooms), to confirm                                                                                   |
+| Backend (phase 2)       | Supabase: auth, Postgres with row-level security, realtime rooms. See [ONLINE.md](ONLINE.md)                                            |
 
 Not chosen: React (heavier and more boilerplate), Vue (fine, but not needed), Rive or Lottie for the companion, Howler (recorded sound files would need licensing and slow the first load).
 

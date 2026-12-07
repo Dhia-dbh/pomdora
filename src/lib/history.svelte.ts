@@ -81,10 +81,33 @@ class History {
     }
   }
 
+  #listeners = new Set<(record: SessionRecord) => void>();
+
+  /** Calls `fn` for every session added from now on (e.g. to upload it). */
+  listen(fn: (record: SessionRecord) => void): () => void {
+    this.#listeners.add(fn);
+    return () => this.#listeners.delete(fn);
+  }
+
   add(record: SessionRecord): void {
     this.sessions.push(record);
+    for (const fn of this.#listeners) fn(record);
     // If storage is blocked, the session still counts for this visit
     if (this.#store) set(record.id, record, this.#store).catch(() => {});
+  }
+
+  /** Adds sessions from another device; returns how many were new. */
+  merge(records: SessionRecord[]): number {
+    const known = new Set(this.sessions.map((r) => r.id));
+    const fresh = records.filter((r) => !known.has(r.id));
+    if (fresh.length === 0) return 0;
+    this.sessions = [...this.sessions, ...fresh].sort(
+      (a, b) => a.start - b.start,
+    );
+    if (this.#store) {
+      for (const r of fresh) set(r.id, r, this.#store).catch(() => {});
+    }
+    return fresh.length;
   }
 
   /** The sessions that started on one day ("YYYY-MM-DD"). */

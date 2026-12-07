@@ -23,6 +23,7 @@
   import { cursor } from "$lib/cursor.svelte";
   import { history } from "$lib/history.svelte";
   import { nav } from "$lib/nav.svelte";
+  import { account } from "$lib/online/account.svelte";
   import { desktop, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { streak } from "$lib/streak.svelte";
@@ -42,6 +43,19 @@
       phase: timer.phase,
     }),
   );
+
+  // Online: restore a saved sign-in and keep sessions in sync
+  $effect(() => {
+    void account.init();
+  });
+  // A new nickname reaches the server too (others see it there), once
+  // the typing stops
+  $effect(() => {
+    const name = settings.current.nickname;
+    if (!account.signedIn) return;
+    const id = setTimeout(() => void account.rename(name), 800);
+    return () => clearTimeout(id);
+  });
 
   // Check the streak now, and every minute in case midnight passes
   $effect(() => {

@@ -54,6 +54,7 @@ export function phaseLabel(phase: Phase, breakKind: BreakKind): string {
     : PHASE_LABELS[phase];
 }
 
+/** A one-line hint under the break picker. */
 export function breakHint(
   chosen: number,
   recommended: number,
@@ -61,11 +62,11 @@ export function breakHint(
 ): string {
   switch (compareBreak(chosen, recommended)) {
     case "shorter":
-      return `💡 Short on time? That's okay. After ${worked} min of focus, though, about ${recommended} min usually helps your brain recover better.`;
+      return `That's okay. After ${worked} min, about ${recommended} min helps you recover best.`;
     case "longer":
-      return "💡 A longer break can help after hard work. Just come back when the timer ends. 😉";
+      return "A longer break can help after hard work. 😉";
     case "recommended":
-      return `💡 About 1 minute of rest for every 5 you work is a good rhythm. For ${worked} min, that's ${recommended} min.`;
+      return `About 1 min of rest for every 5 you worked. 💡`;
   }
 }
 

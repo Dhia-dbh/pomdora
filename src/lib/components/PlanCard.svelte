@@ -3,10 +3,11 @@
   import { ordinal } from "$lib/format";
   import { draftPlan, plans, type Plan } from "$lib/plans.svelte";
   import { timer } from "$lib/timer.svelte";
-  import Button from "./Button.svelte";
   import Card from "./Card.svelte";
-  import FactList from "./FactList.svelte";
+  import Dialog from "./Dialog.svelte";
   import PlanEditor from "./PlanEditor.svelte";
+
+  let { plain = false }: { plain?: boolean } = $props();
 
   const title = "Focus plan";
 
@@ -15,20 +16,8 @@
 
   const current = $derived(timer.plan);
   const isCustom = $derived(plans.custom.some((p) => p.id === current.id));
-
-  const facts = $derived<[string, string][]>([
-    ["Focus", `${current.focus} min`],
-    ["Break", `${current.shortBreak} min`],
-    [
-      "Long break",
-      `${current.longBreak} min after every ${ordinal(current.longEvery)}`,
-    ],
-    [
-      "Extra time",
-      timer.extraBudget === 0 ? "None" : `Up to ${timer.extraBudget} min`,
-    ],
-    ["Pauses", `${timer.pauseBudget} × ${PAUSE_MAX_MINUTES} min`],
-  ]);
+  // Plans are locked while a session runs, and in a room with a shared plan
+  const locked = $derived(timer.isRunning || !!timer.planOverride);
 
   function save(plan: Omit<Plan, "id">): void {
     if (editing === "new") timer.setPlan(plans.add(plan));
@@ -41,29 +30,70 @@
     editing = null;
     timer.setPlan(plans.current.id); // back to Classic if it was selected
   }
+
+  const link =
+    "cursor-pointer text-[0.85rem] font-bold text-muted underline-offset-4 hover:text-fg hover:underline focus-ring disabled:cursor-not-allowed disabled:opacity-40";
 </script>
 
-<Card {title}>
-  <div class="mb-4 grid gap-1.5" role="group" aria-label={title}>
+<Card {title} {plain}>
+  <div class="flex flex-wrap gap-1.5" role="group" aria-label={title}>
     {#each plans.all as plan (plan.id)}
       {@const selected = plan.id === current.id}
-      <!-- Lock the other plans while a session runs -->
       <button
         type="button"
-        class="flex min-h-[2.8rem] cursor-pointer items-center justify-between gap-3 rounded-[12px] border-[1.5px] border-line px-3.5 text-left focus-ring enabled:hover:border-focus disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:border-focus aria-pressed:bg-focus aria-pressed:text-on-color"
+        class="flex cursor-pointer items-baseline gap-1.5 rounded-full border-[1.5px] border-line px-3 py-1.5 focus-ring enabled:hover:border-focus disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:border-focus aria-pressed:bg-focus aria-pressed:text-on-color"
         aria-label="{plan.name}: {plan.focus} min focus, {plan.shortBreak} min break, {plan.longBreak} min long break"
         aria-pressed={selected}
-        disabled={(timer.isRunning && !selected) || !!timer.planOverride}
+        disabled={locked && !selected}
         onclick={() => timer.setPlan(plan.id)}
       >
-        <span class="truncate font-extrabold">{plan.name}</span>
-        <span class="shrink-0 text-[0.88rem] font-semibold tabular-nums">
-          {plan.focus} · {plan.shortBreak} · {plan.longBreak}
+        <span class="max-w-[9rem] truncate text-[0.9rem] font-extrabold">
+          {plan.name}
+        </span>
+        <span class="text-[0.78rem] font-semibold tabular-nums opacity-80">
+          {plan.focus}·{plan.shortBreak}·{plan.longBreak}
         </span>
       </button>
     {/each}
   </div>
 
+  <p class="mt-2.5 text-[0.85rem] leading-snug text-muted">
+    {current.shortBreak} min break, {current.longBreak} min long break after every
+    {ordinal(current.longEvery)} ·
+    {timer.extraBudget === 0
+      ? "no extra time"
+      : `up to ${timer.extraBudget} min extra`} ·
+    {timer.pauseBudget} × {PAUSE_MAX_MINUTES} min pause{timer.pauseBudget === 1
+      ? ""
+      : "s"}
+  </p>
+  <div class="mt-2 flex gap-4">
+    <button
+      type="button"
+      class={link}
+      disabled={locked}
+      onclick={() => (editing = "new")}
+    >
+      + New plan
+    </button>
+    {#if isCustom}
+      <button
+        type="button"
+        class={link}
+        disabled={locked}
+        onclick={() => (editing = current)}
+      >
+        Edit
+      </button>
+    {/if}
+  </div>
+</Card>
+
+<!-- The editor opens in its own window, so the side column stays short -->
+<Dialog
+  bind:open={() => editing !== null, (open) => !open && (editing = null)}
+  title={editing === "new" ? "New plan" : "Edit plan"}
+>
   {#if editing}
     <PlanEditor
       plan={editing === "new" ? draftPlan() : editing}
@@ -73,25 +103,5 @@
         ? undefined
         : () => remove((editing as Plan).id)}
     />
-  {:else}
-    <FactList rows={facts} />
-    <div class="mt-4 flex flex-wrap gap-2">
-      <Button
-        variant="quiet"
-        disabled={timer.isRunning}
-        onclick={() => (editing = "new")}
-      >
-        + New plan
-      </Button>
-      {#if isCustom}
-        <Button
-          variant="quiet"
-          disabled={timer.isRunning}
-          onclick={() => (editing = current)}
-        >
-          Edit
-        </Button>
-      {/if}
-    </div>
   {/if}
-</Card>
+</Dialog>

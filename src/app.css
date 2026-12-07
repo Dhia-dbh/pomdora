@@ -207,3 +207,15 @@
 [data-motion="calm"] ::backdrop {
   animation-duration: 0.01ms !important;
 }
+
+/* The ring takes what the first screen can spare: the rest of the page
+   (top bar, message, buttons, slots) needs about --chrome of height */
+.screen {
+  --chrome: 18.5rem;
+  --ring: clamp(9rem, min(23rem, 84vw, 100dvh - var(--chrome)), 23rem);
+}
+@media (max-width: 899px) {
+  .screen {
+    --chrome: 22rem; /* the three tiles live under the buttons */
+  }
+}

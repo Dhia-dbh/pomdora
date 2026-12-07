@@ -9,15 +9,15 @@
   const marks = "flex min-h-3 flex-wrap gap-1.5";
 </script>
 
-<Card title="This session's budget" {plain}>
+<Card title="Session budget" {plain}>
   <div class="grid gap-3">
     <div>
       <div class={meterHead}>
         <span class="font-semibold">Extra time</span>
         <span class="text-right text-muted">
           {timer.extraBudget === 0
-            ? "None at 90 min: that's the maximum."
-            : `${timer.extraLeft} of ${timer.extraBudget} min left`}
+            ? "None at 90 min"
+            : `${timer.extraLeft} min left`}
         </span>
       </div>
       <!-- One block per 5 minutes; used ones are filled in -->
@@ -37,8 +37,7 @@
       <div class={meterHead}>
         <span class="font-semibold">Pauses</span>
         <span class="text-right text-muted">
-          {timer.pausesLeft} of {timer.pauseBudget} left, {PAUSE_MAX_MINUTES} min
-          each
+          {timer.pausesLeft} left · {PAUSE_MAX_MINUTES} min
         </span>
       </div>
       <div class={marks} aria-hidden="true">

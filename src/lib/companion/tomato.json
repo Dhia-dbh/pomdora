@@ -879,6 +879,138 @@
         "h": 32
       },
       "duration": 500
+    },
+    {
+      "filename": "tomato 40.aseprite",
+      "frame": {
+        "x": 0,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 160
+    },
+    {
+      "filename": "tomato 41.aseprite",
+      "frame": {
+        "x": 32,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 160
+    },
+    {
+      "filename": "tomato 42.aseprite",
+      "frame": {
+        "x": 64,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 90
+    },
+    {
+      "filename": "tomato 43.aseprite",
+      "frame": {
+        "x": 96,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 90
+    },
+    {
+      "filename": "tomato 44.aseprite",
+      "frame": {
+        "x": 128,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 500
+    },
+    {
+      "filename": "tomato 45.aseprite",
+      "frame": {
+        "x": 160,
+        "y": 160,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 500
     }
   ],
   "meta": {
@@ -888,7 +1020,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 256,
-      "h": 160
+      "h": 192
     },
     "scale": "1",
     "frameTags": [
@@ -966,6 +1098,27 @@
         "name": "stand",
         "from": 34,
         "to": 39,
+        "direction": "forward",
+        "color": "#000000ff"
+      },
+      {
+        "name": "held",
+        "from": 40,
+        "to": 41,
+        "direction": "forward",
+        "color": "#000000ff"
+      },
+      {
+        "name": "fall",
+        "from": 42,
+        "to": 43,
+        "direction": "forward",
+        "color": "#000000ff"
+      },
+      {
+        "name": "float",
+        "from": 44,
+        "to": 45,
         "direction": "forward",
         "color": "#000000ff"
       }
@@ -1331,6 +1484,60 @@
             "bounds": {
               "x": 16,
               "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 40,
+            "bounds": {
+              "x": 16,
+              "y": 11,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 41,
+            "bounds": {
+              "x": 16,
+              "y": 11,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 42,
+            "bounds": {
+              "x": 16,
+              "y": 12,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 43,
+            "bounds": {
+              "x": 16,
+              "y": 13,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 44,
+            "bounds": {
+              "x": 16,
+              "y": 15,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 45,
+            "bounds": {
+              "x": 16,
+              "y": 15,
               "w": 1,
               "h": 1
             }

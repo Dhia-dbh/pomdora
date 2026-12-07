@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { NAV_ITEMS, nav } from "$lib/nav.svelte";
+  import { NAV_ITEMS, REPO_URL, nav } from "$lib/nav.svelte";
   import Icon from "../Icon.svelte";
+  import StarMark from "./StarMark.svelte";
 </script>
 
 <!-- A floating dock at the bottom, labels shown on hover -->
@@ -24,4 +25,20 @@
       </span>
     </button>
   {/each}
+  <span class="my-2 w-px bg-line" aria-hidden="true"></span>
+  <a
+    href={REPO_URL}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="group relative grid size-11 place-items-center rounded-full text-muted focus-ring hover:bg-bg hover:text-fg"
+    aria-label="Star on GitHub"
+  >
+    <StarMark />
+    <span
+      class="pointer-events-none absolute bottom-[calc(100%+0.6rem)] rounded-[8px] bg-fg px-2.5 py-1 text-[0.8rem] font-bold whitespace-nowrap text-bg opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+      aria-hidden="true"
+    >
+      Star on GitHub
+    </span>
+  </a>
 </nav>

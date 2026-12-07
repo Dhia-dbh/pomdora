@@ -34,6 +34,14 @@ class Account {
     });
     const { data } = await sb.auth.getSession();
     this.user = data.session?.user ?? null;
+    if (this.user) {
+      // A saved sign-in for an account that no longer exists: let it go
+      const { error } = await sb.auth.getUser();
+      if (error) {
+        await sb.auth.signOut({ scope: "local" });
+        this.user = null;
+      }
+    }
     if (this.user) void this.syncAll();
     // New sessions go up as soon as they're saved
     history.listen((record) => {

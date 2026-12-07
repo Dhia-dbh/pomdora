@@ -123,3 +123,97 @@ describe.skipIf(!process.env.ONLINE_TESTS)("server", () => {
     expect(data?.nickname).toBe("Alice");
   });
 });
+
+describe.skipIf(!process.env.ONLINE_TESTS)("leaderboards", () => {
+  /** A session today (UTC), early in the day, `minutes` long. */
+  function today(n: number, minutes: number) {
+    const start = new Date();
+    start.setUTCHours(0, 5 + n * 100, 0, 0);
+    if (start.getTime() + minutes * 60_000 > Date.now())
+      start.setTime(Date.now() - minutes * 60_000 - 60_000);
+    return {
+      ...session(),
+      started_at: start.toISOString(),
+      ended_at: new Date(start.getTime() + minutes * 60_000).toISOString(),
+      planned_min: minutes,
+      worked_min: minutes,
+    };
+  }
+
+  test("the daily board ranks everyone by today's minutes, and marks you", async () => {
+    const a = await newUser("Ada");
+    const b = await newUser("Ben");
+    await a.from("sessions").insert(today(0, 50));
+    await b.from("sessions").insert(today(0, 25));
+    await b.from("sessions").insert(session()); // yesterday: doesn't count
+    const { data, error } = await b.rpc("daily_leaderboard");
+    expect(error).toBeNull();
+    const mine = data.find((r: { is_me: boolean }) => r.is_me);
+    expect(mine).toMatchObject({ nickname: "Ben", minutes: 25 });
+    const ada = data.find(
+      (r: { nickname: string; minutes: number }) =>
+        r.nickname === "Ada" && r.minutes === 50,
+    );
+    expect(ada.rank).toBeLessThan(mine.rank);
+  });
+
+  test("groups: create, share the code, join, and see each other", async () => {
+    const owner = await newUser("Owner");
+    const friend = await newUser("Friend");
+    const stranger = await newUser("Stranger");
+    const { data: group, error } = await owner.rpc("create_group", {
+      name: "Study buddies",
+    });
+    expect(error).toBeNull();
+    expect(group.invite_code).toMatch(/^[0-9A-F]{8}$/);
+
+    // A private group is invisible to people who aren't in it
+    expect(
+      (await stranger.from("groups").select("id").eq("id", group.id)).data,
+    ).toEqual([]);
+    expect(
+      (await stranger.rpc("join_group", { gid: group.id })).error,
+    ).not.toBeNull();
+
+    // The code gets you in
+    expect(
+      (
+        await friend.rpc("join_group", {
+          code: group.invite_code.toLowerCase(),
+        })
+      ).error,
+    ).toBeNull();
+    await friend.from("sessions").insert(today(1, 30));
+    const { data: board } = await owner.rpc("group_leaderboard", {
+      gid: group.id,
+    });
+    expect(
+      board.map((r: { nickname: string; minutes: number }) => [
+        r.nickname,
+        r.minutes,
+      ]),
+    ).toEqual([
+      ["Friend", 30],
+      ["Owner", 0],
+    ]);
+
+    // And outsiders can't read it
+    expect(
+      (await stranger.rpc("group_leaderboard", { gid: group.id })).data,
+    ).toEqual([]);
+  });
+
+  test("public groups can be found and joined without a code", async () => {
+    const owner = await newUser("Host");
+    const visitor = await newUser("Visitor");
+    const { data: group } = await owner.rpc("create_group", {
+      name: "Night owls",
+      is_public: true,
+    });
+    const { data: found } = await visitor.rpc("public_groups");
+    expect(found.some((g: { id: string }) => g.id === group.id)).toBe(true);
+    expect(
+      (await visitor.rpc("join_group", { gid: group.id })).error,
+    ).toBeNull();
+  });
+});

@@ -1,34 +1,121 @@
 @import "tailwindcss";
 
-/* ===== Colours, switched by data-theme on <html> ===== */
-[data-theme="dark"] {
+/* ===== Colours, switched by data-theme on <html> =====
+   Every theme fills the same roles: coral = focus, mint = break,
+   amber = extra time, ice blue = paused or frozen. All text pairs meet
+   WCAG AA (4.5:1 for text, 3:1 for the role colours on surfaces).
+   Any element can carry data-theme, which is how the picker previews. */
+
+/* Night: the deep indigo of a late study session */
+[data-theme="night"] {
   --bg: #17162a;
   --surface: #211f38;
   --track: #2b2946;
   --fg: #f4f1fa;
   --muted: #a9a6c2;
   --line: #34314f;
-  --focus: #ff8a5b; /* coral = focus */
-  --break: #7dd3a8; /* mint = break */
-  --extra: #ffd166; /* amber = extra time */
-  --ice: #8ecae6; /* ice blue = paused or frozen */
+  --focus: #ff8a5b;
+  --break: #7dd3a8;
+  --extra: #ffd166;
+  --ice: #8ecae6;
   --on-color: #17162a;
   color-scheme: dark;
 }
 
-[data-theme="light"] {
+/* Day: soft lavender daylight */
+[data-theme="day"] {
   --bg: #f6f4fb;
   --surface: #ffffff;
   --track: #e7e3f1;
   --fg: #1d1b2f;
   --muted: #5f5b7a;
   --line: #e1ddee;
-  --focus: #d9542a; /* darker coral, readable on white */
-  --break: #23875c;
-  --extra: #b07800;
-  --ice: #2f7fae;
+  --focus: #c2441c;
+  --break: #1c7650;
+  --extra: #8f5f00;
+  --ice: #25699a;
   --on-color: #ffffff;
   color-scheme: light;
+}
+
+/* Greenhouse: the tomato's vines at dusk */
+[data-theme="greenhouse"] {
+  --bg: #121a16;
+  --surface: #1a2520;
+  --track: #24322b;
+  --fg: #eef5ef;
+  --muted: #9fb5a7;
+  --line: #2a3a31;
+  --focus: #ff8661;
+  --break: #8fe0b0;
+  --extra: #ffcc66;
+  --ice: #8fd3ef;
+  --on-color: #121a16;
+  color-scheme: dark;
+}
+
+/* Pithos: Pandora's jar, fired clay and black-figure glaze */
+[data-theme="pithos"] {
+  --bg: #1c1410;
+  --surface: #2a1e17;
+  --track: #36281f;
+  --fg: #f3e3d3;
+  --muted: #bfa48f;
+  --line: #3d2c22;
+  --focus: #ec7a42;
+  --break: #a8c983;
+  --extra: #e8bb52;
+  --ice: #86cbbf;
+  --on-color: #1c1410;
+  color-scheme: dark;
+}
+
+/* Arcade: an old CRT, home of the pixel companion */
+[data-theme="arcade"] {
+  --bg: #120b24;
+  --surface: #1d1336;
+  --track: #2a1d4a;
+  --fg: #f1ecff;
+  --muted: #ab9fd6;
+  --line: #2e2250;
+  --focus: #ff6b6b;
+  --break: #4ef0a8;
+  --extra: #ffd23f;
+  --ice: #6ad7ff;
+  --on-color: #120b24;
+  color-scheme: dark;
+}
+
+/* Dawn: a blush of early-morning light */
+[data-theme="dawn"] {
+  --bg: #fbf1ee;
+  --surface: #ffffff;
+  --track: #f1e1db;
+  --fg: #2a1d24;
+  --muted: #6b5260;
+  --line: #efdcd5;
+  --focus: #bb3f19;
+  --break: #1a7550;
+  --extra: #8f5e00;
+  --ice: #226a98;
+  --on-color: #ffffff;
+  color-scheme: light;
+}
+
+/* Deep sea: calm, cold, very far down */
+[data-theme="deepsea"] {
+  --bg: #0b1a24;
+  --surface: #11252f;
+  --track: #183340;
+  --fg: #e8f6fb;
+  --muted: #93b3c0;
+  --line: #1d3a47;
+  --focus: #ff8a6a;
+  --break: #6fe0c0;
+  --extra: #ffd27a;
+  --ice: #9ad8ff;
+  --on-color: #0b1a24;
+  color-scheme: dark;
 }
 
 /* Expose the colours as utilities: bg-surface, text-muted, border-line... */
@@ -50,6 +137,18 @@
 }
 
 @layer base {
+  /* The browser's own bits wear the theme too */
+  html {
+    accent-color: var(--focus);
+    caret-color: var(--focus);
+    scrollbar-color: var(--line) transparent;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--focus) 32%, transparent);
+    color: var(--fg);
+  }
+
   body {
     background: var(--bg);
     color: var(--fg);

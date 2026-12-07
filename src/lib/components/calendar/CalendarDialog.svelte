@@ -6,6 +6,7 @@
   import { streak } from "$lib/streak.svelte";
   import Choice from "../Choice.svelte";
   import Dialog from "../Dialog.svelte";
+  import Icon from "../Icon.svelte";
   import DayDetails from "./DayDetails.svelte";
   import MonthGrid from "./MonthGrid.svelte";
   import WeekGrid from "./WeekGrid.svelte";
@@ -52,15 +53,17 @@
 
 <Dialog bind:open title="Your focus history" wide>
   <div class="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
-    <span class="font-extrabold">🔥 {streakText(streak.length)}</span>
+    <span class="flex items-center gap-1.5 font-extrabold">
+      <Icon name="flame" class="text-focus" />{streakText(streak.length)}
+    </span>
     {#if streak.best > 0}<span class="text-muted">
         Best: {streak.best} days
       </span>{/if}
     <span
-      class="text-muted"
+      class="flex items-center gap-1.5 text-muted"
       title="Freezes keep your streak when you miss a day"
     >
-      <span class="text-ice">❄</span>
+      <Icon name="snowflake" class="text-ice" />
       {streak.freezes} of {MAX_FREEZES} freezes
     </span>
   </div>

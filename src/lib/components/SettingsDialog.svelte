@@ -6,6 +6,7 @@
   import Dialog from "./Dialog.svelte";
   import Stepper from "./Stepper.svelte";
   import Switch from "./Switch.svelte";
+  import ThemePicker from "./ThemePicker.svelte";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -57,7 +58,9 @@
     step={5}
   />
 
-  <h3 class={section}>Motion</h3>
+  <h3 class={section}>Look</h3>
+  <p class="pt-2 font-semibold">Theme</p>
+  <ThemePicker />
   <Choice
     label="Animations"
     bind:value={s.motion}

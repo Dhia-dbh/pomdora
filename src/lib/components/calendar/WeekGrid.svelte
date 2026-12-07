@@ -3,6 +3,7 @@
   import { formatClock } from "$lib/format";
   import type { SessionRecord } from "$lib/history.svelte";
   import { streak } from "$lib/streak.svelte";
+  import Icon from "../Icon.svelte";
 
   let {
     start,
@@ -56,12 +57,10 @@
     >
       {fromKey(day).toLocaleDateString(undefined, { weekday: "short" })}
       {Number(day.slice(8))}
-      {#if streak.isFrozen(day)}<span
-          class="text-ice"
-          aria-label="kept by a freeze"
-        >
-          ❄
-        </span>{/if}
+      {#if streak.isFrozen(day)}
+        <span class="sr-only">, kept by a freeze</span>
+        <Icon name="snowflake" size={12} class="inline text-ice" />
+      {/if}
     </button>
   {/each}
 

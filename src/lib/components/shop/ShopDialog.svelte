@@ -14,6 +14,7 @@
   import Dialog from "../Dialog.svelte";
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
+  import Price from "./Price.svelte";
   import ShopItem from "./ShopItem.svelte";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -69,15 +70,22 @@
       <Icon name="snowflake" class="text-ice" />
       {streak.freezes} of {MAX_FREEZES}: each one covers a missed day.
     </p>
-    <Button
-      variant="quiet"
-      disabled={streak.freezes >= MAX_FREEZES || wallet.balance < PRICES.freeze}
-      onclick={buyFreeze}
-    >
-      {streak.freezes >= MAX_FREEZES
-        ? "Hands full"
-        : `Buy one for ${PRICES.freeze}`}
-    </Button>
+    <div class="flex items-center gap-3">
+      {#if streak.freezes < MAX_FREEZES}
+        <div class="flex flex-col items-end">
+          <Price price={PRICES.freeze} />
+        </div>
+      {/if}
+      <Button
+        variant="quiet"
+        aria-label="Buy a streak freeze for {PRICES.freeze} coins"
+        disabled={streak.freezes >= MAX_FREEZES ||
+          wallet.balance < PRICES.freeze}
+        onclick={buyFreeze}
+      >
+        {streak.freezes >= MAX_FREEZES ? "Hands full" : "Buy"}
+      </Button>
+    </div>
   </div>
   <p class="mt-2 text-[0.88rem] text-muted">
     <strong class="text-fg">Good enough pass</strong> ({PRICES.pass} coins): in the

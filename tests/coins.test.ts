@@ -94,3 +94,11 @@ describe("wallet", () => {
     expect(wallet.balance).toBe(10);
   });
 });
+
+test("the focus time still needed for a price, in whole sessions", async () => {
+  const { focusToEarn } = await import("$lib/coins");
+  expect(focusToEarn(0, 25)).toBe(0);
+  expect(focusToEarn(7, 25)).toBe(25); // one session pays 5 + 2
+  expect(focusToEarn(8, 25)).toBe(50);
+  expect(focusToEarn(40, 50)).toBe(200); // 12 per 50-min session: 4 sessions
+});

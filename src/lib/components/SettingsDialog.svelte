@@ -1,6 +1,7 @@
 <script lang="ts">
   import { settings } from "$lib/settings.svelte";
   import Choice from "./Choice.svelte";
+  import CursorPicker from "./CursorPicker.svelte";
   import NotifySettings from "./NotifySettings.svelte";
   import SoundSettings from "./SoundSettings.svelte";
   import Dialog from "./Dialog.svelte";
@@ -61,6 +62,8 @@
   <h3 class={section}>Look</h3>
   <p class="pt-2 font-semibold">Theme</p>
   <ThemePicker />
+  <p class="pt-3 font-semibold">Cursor</p>
+  <CursorPicker />
   <Choice
     label="Menu"
     bind:value={s.layout}

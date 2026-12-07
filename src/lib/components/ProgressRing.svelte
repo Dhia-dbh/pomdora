@@ -60,6 +60,11 @@
       style:stroke-dashoffset={LENGTH * (1 - timer.progress)}
     />
   </svg>
+  <!-- The ring's outer edge: the companion can stand on top of it -->
+  <div
+    class="pointer-events-none absolute inset-[3.5%] rounded-full"
+    data-perch="round"
+  ></div>
   <AlarmBells />
 
   <div class="absolute inset-0 flex flex-col items-center justify-center">

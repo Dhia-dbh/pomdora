@@ -747,6 +747,138 @@
         "h": 32
       },
       "duration": 400
+    },
+    {
+      "filename": "tomato 34.aseprite",
+      "frame": {
+        "x": 64,
+        "y": 128,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 1400
+    },
+    {
+      "filename": "tomato 35.aseprite",
+      "frame": {
+        "x": 96,
+        "y": 128,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 140
+    },
+    {
+      "filename": "tomato 36.aseprite",
+      "frame": {
+        "x": 128,
+        "y": 128,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 900
+    },
+    {
+      "filename": "tomato 37.aseprite",
+      "frame": {
+        "x": 160,
+        "y": 128,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 600
+    },
+    {
+      "filename": "tomato 38.aseprite",
+      "frame": {
+        "x": 192,
+        "y": 128,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 900
+    },
+    {
+      "filename": "tomato 39.aseprite",
+      "frame": {
+        "x": 224,
+        "y": 128,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      },
+      "duration": 500
     }
   ],
   "meta": {
@@ -827,6 +959,13 @@
         "name": "chomp",
         "from": 30,
         "to": 33,
+        "direction": "forward",
+        "color": "#000000ff"
+      },
+      {
+        "name": "stand",
+        "from": 34,
+        "to": 39,
         "direction": "forward",
         "color": "#000000ff"
       }
@@ -1138,6 +1277,60 @@
             "bounds": {
               "x": 16,
               "y": 16,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 34,
+            "bounds": {
+              "x": 16,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 35,
+            "bounds": {
+              "x": 16,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 36,
+            "bounds": {
+              "x": 16,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 37,
+            "bounds": {
+              "x": 16,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 38,
+            "bounds": {
+              "x": 16,
+              "y": 17,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "frame": 39,
+            "bounds": {
+              "x": 16,
+              "y": 17,
               "w": 1,
               "h": 1
             }

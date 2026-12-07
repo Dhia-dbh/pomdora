@@ -1,7 +1,6 @@
 <script lang="ts">
   import AlarmBar from "$lib/components/AlarmBar.svelte";
   import BreakPicker from "$lib/components/BreakPicker.svelte";
-  import Companion from "$lib/components/Companion.svelte";
   import BudgetCard from "$lib/components/BudgetCard.svelte";
   import Controls from "$lib/components/Controls.svelte";
   import CycleDots from "$lib/components/CycleDots.svelte";
@@ -242,7 +241,6 @@
   <NavDock />
 {/if}
 <Panels />
-<Companion />
 {#if askName}
   <NicknamePrompt />
 {/if}

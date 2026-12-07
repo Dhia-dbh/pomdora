@@ -436,6 +436,22 @@ anim("chomp", [
   ],
 ]);
 
+// Without the box, standing somewhere on the page and looking around
+const standing =
+  (eyes, mouth = "smile") =>
+  (f) => {
+    shadow(f, 16, 5);
+    tomato(f, 16, 24, { eyes, mouth });
+  };
+anim("stand", [
+  [standing("open"), 1400],
+  [standing("closed"), 140],
+  [standing("left"), 900],
+  [standing("open"), 600],
+  [standing("right"), 900],
+  [standing("happy", "open"), 500],
+]);
+
 // ---------- Box skins: the same frames, other colours ----------
 const SKINS = {
   wood: {},

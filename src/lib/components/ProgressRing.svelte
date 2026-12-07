@@ -2,6 +2,7 @@
   import { formatTime } from "$lib/format";
   import { timer } from "$lib/timer.svelte";
   import AlarmBells from "./AlarmBells.svelte";
+  import Companion from "./Companion.svelte";
   import Odometer from "./Odometer.svelte";
 
   const RADIUS = 88;
@@ -29,7 +30,7 @@
 </script>
 
 <!-- Its size comes from --ring (set by the page to fit the screen) -->
-<div class="relative aspect-square" style:width="var(--ring)">
+<div id="clock" class="relative aspect-square" style:width="var(--ring)">
   <!-- Rotated so the ring starts at 12 o'clock, not at 3 -->
   <svg
     class="size-full -rotate-90 fill-none stroke-10"
@@ -82,4 +83,6 @@
       {subTime}
     </p>
   </div>
+  <!-- The companion lives on the clock -->
+  <Companion />
 </div>

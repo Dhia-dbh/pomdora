@@ -120,6 +120,11 @@
         : "var(--focus)",
   );
 
+  // The accent lives on <html>, so dialogs and floating bars get it too
+  $effect(() => {
+    document.documentElement.style.setProperty("--accent", accent);
+  });
+
   const title = $derived(
     timer.isRunning
       ? `${formatTime(timer.remaining)} · ${timer.phaseLabel} | Pomdora`
@@ -166,7 +171,6 @@
      extras (Q&A, help, about) -->
 <div
   class="screen mx-auto flex h-dvh max-w-[68rem] flex-col px-4 pt-3 in-data-[layout=dock]:pb-20 min-[720px]:in-data-[layout=rail]:pl-22 sm:px-6"
-  style:--accent={accent}
 >
   <TopBar />
   <RoomBar />

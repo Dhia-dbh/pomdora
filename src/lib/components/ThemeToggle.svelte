@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { theme } from "$lib/settings.svelte";
+  import { theme } from "$lib/themes.svelte";
 
-  const next = $derived(theme.current === "dark" ? "light" : "dark");
+  const next = $derived(theme.scheme === "dark" ? "light" : "dark");
 </script>
 
 <button
   type="button"
   class="grid size-10 cursor-pointer place-items-center rounded-full border border-line text-muted focus-ring hover:text-fg"
-  aria-label="Switch to {next} mode"
+  aria-label="Switch to a {next} theme"
   onclick={() => theme.toggle()}
 >
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-    {#if theme.current === "dark"}
+    {#if theme.scheme === "dark"}
       <path
         d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"
         fill="currentColor"

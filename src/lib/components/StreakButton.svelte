@@ -1,6 +1,7 @@
 <script lang="ts">
   import CalendarDialog from "./calendar/CalendarDialog.svelte";
   import { streak } from "$lib/streak.svelte";
+  import Icon from "./Icon.svelte";
 
   let open = $state(false);
 </script>
@@ -15,9 +16,7 @@
   aria-haspopup="dialog"
   onclick={() => (open = true)}
 >
-  <span class={streak.length > 0 ? "" : "grayscale"} aria-hidden="true">
-    🔥
-  </span>
+  <Icon name="flame" class={streak.length > 0 ? "text-focus" : ""} />
   {streak.length}
 </button>
 

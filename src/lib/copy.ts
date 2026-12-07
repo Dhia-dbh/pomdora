@@ -2,6 +2,8 @@
 // copy.ts: the words the app shows, kept in one place.
 // ==========================================================
 import { compareBreak, type BreakKind } from "./budget";
+import { formatMinutes } from "./format";
+import type { DayTotals } from "./history.svelte";
 import type { Phase } from "./timer.svelte";
 
 export const PHASE_LABELS: Record<Phase, string> = {
@@ -65,4 +67,20 @@ export function breakHint(
     case "recommended":
       return `💡 About 1 minute of rest for every 5 you work is a good rhythm. For ${worked} min, that's ${recommended} min.`;
   }
+}
+
+const CHEERS = ["Nice!", "Well done!", "Lovely work!", "Every minute counts!"];
+
+/** A day in the calendar, said kindly. `seed` keeps the cheer stable. */
+export function daySummary(day: DayTotals, seed: number): string {
+  if (day.focusMinutes === 0) return "A rest day. Rest is part of the work. 🌙";
+  const sessions =
+    day.sessions === 1 ? "1 session" : `${day.sessions} sessions`;
+  return `${sessions}, ${formatMinutes(day.focusMinutes)} of focus. ${CHEERS[seed % CHEERS.length]}`;
+}
+
+/** The streak, in a few words. */
+export function streakText(days: number): string {
+  if (days === 0) return "Start a streak today 🌱";
+  return days === 1 ? "1 day streak" : `${days} day streak`;
 }

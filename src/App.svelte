@@ -13,10 +13,23 @@
   import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
   import { calmMotion } from "$lib/settings.svelte";
+  import { streak } from "$lib/streak.svelte";
   import { unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
 
   $effect(() => timer.start());
+
+  // Check the streak now, and every minute in case midnight passes
+  $effect(() => {
+    void streak.init();
+    const id = setInterval(() => streak.check(), 60_000);
+    return () => clearInterval(id);
+  });
+
+  // A kind word from the streak (a freeze was used, or a fresh start)
+  $effect(() => {
+    if (streak.notice && !timer.isRunning) timer.message = streak.notice;
+  });
 
   // The motion setting, for CSS: [data-motion="calm"] turns animations down
   $effect(() => {

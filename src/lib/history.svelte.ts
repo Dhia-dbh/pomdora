@@ -92,6 +92,16 @@ class History {
     return this.sessions.filter((r) => dayKey(r.start) === key);
   }
 
+  /** The sessions grouped by the day they started on. */
+  get byDay(): Map<string, SessionRecord[]> {
+    const days = new Map<string, SessionRecord[]>();
+    for (const r of this.sessions) {
+      const key = dayKey(r.start);
+      days.set(key, [...(days.get(key) ?? []), r]);
+    }
+    return days;
+  }
+
   get today(): DayTotals {
     return totals(this.onDay(dayKey()));
   }

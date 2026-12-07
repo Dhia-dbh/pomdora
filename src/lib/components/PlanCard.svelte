@@ -19,7 +19,10 @@
   const facts = $derived<[string, string][]>([
     ["Focus", `${current.focus} min`],
     ["Break", `${current.shortBreak} min`],
-    ["Long break", `${current.longBreak} min after every ${current.longEvery}`],
+    [
+      "Long break",
+      `${current.longBreak} min after every ${ordinal(current.longEvery)}`,
+    ],
     [
       "Extra time",
       timer.extraBudget === 0 ? "None" : `Up to ${timer.extraBudget} min`,

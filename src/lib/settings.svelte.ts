@@ -10,6 +10,7 @@ import { persisted } from "./persisted.svelte";
 export const EXTEND_STEPS = [5, 10] as const;
 
 export type Motion = "system" | "reduced" | "full";
+export type Layout = "rail" | "drawer" | "dock";
 
 /** Every option in the settings panel, with its default. */
 export const DEFAULT_SETTINGS = {
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   notify: { "focus-end": true, "break-end": true, "pause-ending": true },
   notifyOffered: false, // the "only these notifications" card was answered
   motion: "system" as Motion,
+  layout: "rail" as Layout, // where the sidebar lives
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;

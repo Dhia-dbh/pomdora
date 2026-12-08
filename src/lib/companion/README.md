@@ -22,3 +22,8 @@ the script again overwrites hand edits, so stop using it once you take over.
 | `hop`     | chasing the cursor                                      |
 | `chomp`   | the bite                                                |
 | `stand`   | out of the box, standing somewhere on the page          |
+| `held`    | carried, or on the way up in a jump                     |
+| `fall`    | falling, or on the way down in a jump                   |
+| `float`   | under the parachute                                     |
+| `dizzy`   | knocked off balance (the page moved under a jump)       |
+| `jet`     | flying home on its jetpack                              |

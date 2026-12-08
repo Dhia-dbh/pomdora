@@ -3,6 +3,7 @@
   import { cursor } from "$lib/cursor.svelte";
   import { settings } from "$lib/settings.svelte";
   import Icon from "./Icon.svelte";
+  import PatchButton from "./shop/PatchButton.svelte";
   import Switch from "./Switch.svelte";
 
   const s = $derived(settings.current);
@@ -41,9 +42,13 @@
   {/each}
 </div>
 {#if cursor.bitten && !s.systemCursor}
-  <p class="text-[0.88rem] text-muted">
-    Your cursor has a bite in it. It heals as you focus: {cursor.stage} of 4 so far.
-    🍅
-  </p>
+  <div
+    class="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-bg px-3 py-2"
+  >
+    <p class="text-[0.88rem] text-muted">
+      Bitten! It grows back as you focus ({cursor.stage} of 4).
+    </p>
+    <PatchButton />
+  </div>
 {/if}
 <Switch bind:checked={s.systemCursor}>Use my computer's own cursor</Switch>

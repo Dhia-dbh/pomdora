@@ -30,10 +30,11 @@ export const HOTSPOT = { x: 4, y: 3 };
 /** The cursor's outline, on a 32 × 32 grid. */
 const SHAPE = "M5 3.5 27 16Q17.5 18.5 14.5 28Z";
 
-/** Bite marks on the curved edge: two tooth-sized scoops, [x, y, r]. */
+/** Bite marks on the curved edge: three big scoops, [x, y, r]. */
 const BITE = [
-  [24.5, 21, 5.2],
-  [19.5, 24.5, 4.6],
+  [25, 18, 5.4],
+  [20.5, 23, 5.8],
+  [15.5, 27, 5],
 ] as const;
 
 /** The bite at a stage: full size when just bitten, gone when whole. */
@@ -84,7 +85,7 @@ export function pieceSvg(flavour: Flavour): string {
 }
 
 /** Where the bitten piece's middle is, on the cursor's 32 × 32 grid. */
-export const PIECE_MIDDLE = { x: 22, y: 23 };
+export const PIECE_MIDDLE = { x: 21, y: 22 };
 
 /** A CSS `cursor` value, with the hotspot on the tip. */
 export function cursorCss(flavour: Flavour, stage: BiteStage): string {

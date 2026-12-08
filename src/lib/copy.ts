@@ -32,11 +32,11 @@ export const END_MESSAGES = [
   "You showed up and did the work. That counts. 🌱",
 ];
 
-/** 1st, 2nd, 3rd+ extension: friendly nudges towards the break. */
-export const EXTEND_MESSAGES = [
+/** "Need more time?" was pressed: a friendly nudge towards the break. */
+export const EXTRA_MESSAGES = [
   "Okay, finish that thought. ✍️",
   "Last stretch. You've got this.",
-  "Final stretch. Wrap it up, then rest: you've earned it. 🌿",
+  "One more step, then rest: you've earned it. 🌿",
 ];
 
 export const NO_BUDGET_MESSAGE =

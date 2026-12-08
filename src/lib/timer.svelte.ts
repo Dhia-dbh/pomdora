@@ -6,7 +6,6 @@
 import {
   BREAK_LIMITS,
   PAUSE_MAX_MINUTES,
-  SHOW_EXTEND_BEFORE_END_MINUTES,
   breakKindAfter,
   breakLength,
   extensionBudget,
@@ -17,7 +16,7 @@ import {
   BREAK_MESSAGES,
   BUTTON_LABELS,
   END_MESSAGES,
-  EXTEND_MESSAGES,
+  EXTRA_MESSAGES,
   NO_BUDGET_MESSAGE,
   phaseLabel,
 } from "./copy";
@@ -56,6 +55,8 @@ export interface TimerState {
   recommendedBreak: number;
   breakKind: BreakKind;
   startedAt: number;
+  extraFrom: number;
+  graceEndsAt: number;
 }
 
 /** While the alarm rings, it chimes again this often. */
@@ -70,6 +71,12 @@ const cycle = persisted("pomdora:cycle", { day: "", base: 0, stoppedAt: 0 });
 /** A heads-up this long before a pause ends by itself. */
 const PAUSE_WARNING_MS = 30 * 1000;
 
+/**
+ * When focus ends, extra time starts counting, but a break started within
+ * this window counts as plain focus, not as extra time.
+ */
+export const EXTRA_GRACE_MS = 30 * 1000;
+
 export type Phase =
   "idle" | "focus" | "paused" | "focus-done" | "break" | "break-done";
 
@@ -82,6 +89,8 @@ export class Timer {
   pauseEndsAt = $state(0); // the moment the current pause ends by itself
   pausesUsed = $state(0);
   extensionUsed = $state(0); // extra minutes used this session
+  extraFrom = $state(0); // when extra time started (the planned end); 0 = not yet
+  graceEndsAt = $state(0); // until then, a break doesn't count extra time
   breakMinutes = $state(5); // the break the user will take
   recommendedBreak = $state(5);
   breakKind = $state<BreakKind>("short");
@@ -89,10 +98,8 @@ export class Timer {
   #ringKind: AlarmKind = "focus-end";
   #ringUntil = 0; // when the alarm stops by itself
   #nextChime = 0;
-  #autoExtended = false; // the automatic +5 happens once per session
   #finishedEarlyAt: number | null = null; // minutes worked, with the pass
   #pauseWarned = false; // "the pause ends in 30 s" was said
-  #extensionsCount = 0; // how often "+" was pressed this session
   #startedAt = 0; // when this focus session started
   #focusEndedAt = 0; // when its focus time (extra time included) ran out
 
@@ -112,6 +119,7 @@ export class Timer {
     return this.plan.focus;
   }
   get phaseLabel(): string {
+    if (this.inOvertime) return "Extra time";
     return phaseLabel(this.phase, this.breakKind);
   }
   /** Where we are in the long-break cycle: 0 = no session done yet. */
@@ -142,6 +150,7 @@ export class Timer {
   }
   /** How much of the planned session (extra time not counted) is done. */
   get plannedDone(): number {
+    if (this.inOvertime) return 1;
     if (this.phase !== "focus") return 0;
     const elapsed = this.workedMinutes * MINUTE - this.remaining;
     return elapsed / (this.sessionMinutes * MINUTE);
@@ -173,34 +182,36 @@ export class Timer {
     if (this.phase === "idle") return 0;
     if (this.phase === "focus-done" || this.phase === "break-done") return 1;
     const minutes =
-      this.phase === "break" ? this.breakMinutes : this.workedMinutes;
+      this.phase === "break"
+        ? this.breakMinutes
+        : this.inOvertime
+          ? this.sessionMinutes + this.extraBudget
+          : this.workedMinutes;
     const done = 1 - this.remaining / (minutes * MINUTE);
     return Math.min(1, Math.max(0, done));
   }
   /** The part of the ring that came from extensions. */
   get extraFraction(): number {
     if (this.phase === "break" || this.phase === "break-done") return 0;
+    if (this.inOvertime) {
+      return this.extraBudget / (this.sessionMinutes + this.extraBudget);
+    }
     return this.extensionUsed / this.workedMinutes;
   }
+  /** The planned focus is over and the extra time is running. */
   get inOvertime(): boolean {
-    return (
-      this.phase === "focus" &&
-      this.progress > this.sessionMinutes / this.workedMinutes
-    );
+    return this.phase === "focus" && this.extraFrom > 0;
   }
-  /** The +5 / +10 box: in the last 2 minutes, or when the session has ended. */
-  get showExtend(): boolean {
-    const nearEnd =
-      this.phase === "focus" &&
-      this.remaining <= SHOW_EXTEND_BEFORE_END_MINUTES * MINUTE;
-    return (nearEnd || this.phase === "focus-done") && this.extraBudget > 0;
+  /** The first 30 s of extra time: "Need more time?", or a break that's free. */
+  get inGrace(): boolean {
+    return this.inOvertime && this.now < this.graceEndsAt;
   }
   /** When the pauses are used up, the Pause button can't be clicked. */
   get primaryDisabled(): boolean {
-    return this.phase === "focus" && this.pausesLeft <= 0;
+    return this.phase === "focus" && !this.inOvertime && this.pausesLeft <= 0;
   }
   get primaryLabel(): string {
-    if (this.phase === "focus-done") {
+    if (this.phase === "focus-done" || this.inOvertime) {
       const kind = this.breakKind === "long" ? "long break" : "break";
       return `Start ${this.breakMinutes}-min ${kind}`;
     }
@@ -214,11 +225,11 @@ export class Timer {
   }
 
   #clearSession(): void {
-    this.#autoExtended = false;
     this.#finishedEarlyAt = null;
     this.pausesUsed = 0;
     this.extensionUsed = 0;
-    this.#extensionsCount = 0;
+    this.extraFrom = 0;
+    this.graceEndsAt = 0;
   }
 
   /** Saves the session that is ending to the history. */
@@ -280,7 +291,8 @@ export class Timer {
   }
 
   pause(): void {
-    if (this.phase !== "focus" || this.pausesLeft <= 0) return;
+    if (this.phase !== "focus" || this.inOvertime || this.pausesLeft <= 0)
+      return;
     const now = this.#clock();
     this.remainingMs = this.endTime - now;
     this.pauseEndsAt = now + PAUSE_MAX_MINUTES * MINUTE;
@@ -304,28 +316,44 @@ export class Timer {
     else run();
   }
 
-  extend(minutes: number): void {
-    if (minutes > this.extraLeft) return; // not enough budget
-    this.stopAlarm();
-    this.#act(`add ${minutes} minutes`, () => this.#extend(minutes));
+  /** "Need more time?": the extra time is taken now, no 30 s wait. */
+  takeExtra(): void {
+    if (!this.inGrace) return;
+    this.#act("take extra time", () => {
+      if (!this.inGrace) return;
+      this.graceEndsAt = this.#clock();
+      this.message = pick(EXTRA_MESSAGES);
+    });
   }
 
-  #extend(minutes: number): void {
-    if (minutes > this.extraLeft) return;
-    if (this.phase === "focus-done") {
-      this.endTime = this.#clock() + minutes * MINUTE; // already over: overtime starts now
-      this.phase = "focus";
-    } else if (this.phase === "focus") {
-      this.endTime += minutes * MINUTE; // still running: just move the end
-    } else {
-      return;
-    }
-    this.message =
-      EXTEND_MESSAGES[
-        Math.min(this.#extensionsCount, EXTEND_MESSAGES.length - 1)
-      ];
-    this.extensionUsed += minutes;
-    this.#extensionsCount++;
+  /** Planned focus is up: one chime, and the extra time starts counting. */
+  #startExtra(): void {
+    this.extraFrom = this.endTime;
+    this.graceEndsAt = this.endTime + EXTRA_GRACE_MS;
+    this.endTime += this.extraBudget * MINUTE;
+    this.#planBreak();
+    this.message = "Time's up! Take your break, or keep going for a bit.";
+    chime("focus-end");
+    notify(
+      `Focus done! Time for a ${this.breakMinutes}-min break, or a little extra time. ✍️`,
+      "focus-end",
+    );
+  }
+
+  /** The extra minutes counted so far: none in the first 30 s. */
+  #extraUntil(moment: number): number {
+    if (moment < this.graceEndsAt) return 0;
+    const minutes = Math.floor((moment - this.extraFrom) / MINUTE);
+    return Math.min(this.extraBudget, minutes);
+  }
+
+  /** Extra time ends (used up, or a break was started): focus is over. */
+  #endExtra(): void {
+    const end = Math.min(this.#clock(), this.endTime); // not a second after
+    this.extensionUsed = this.#extraUntil(end);
+    this.endTime = end;
+    this.extraFrom = 0;
+    this.finishFocus();
   }
 
   reset(): void {
@@ -334,6 +362,7 @@ export class Timer {
   }
 
   #reset(): void {
+    if (this.inOvertime) this.#endExtra(); // the planned focus was done
     if (this.phase === "focus" || this.phase === "paused") {
       this.#saveSession("abandoned");
     } else if (this.phase === "focus-done") {
@@ -365,6 +394,13 @@ export class Timer {
 
   finishFocus(): void {
     this.#focusEndedAt = this.endTime;
+    this.#planBreak();
+    this.phase = "focus-done";
+    this.message = this.extraLeft > 0 ? pick(END_MESSAGES) : NO_BUDGET_MESSAGE;
+  }
+
+  /** The break that fits the work done so far. */
+  #planBreak(): void {
     const { focus, shortBreak, longBreak, longEvery } = this.plan;
     this.breakKind = breakKindAfter(this.#cycleSessions, longEvery);
     const planned = this.breakKind === "long" ? longBreak : shortBreak;
@@ -372,11 +408,10 @@ export class Timer {
       breakLength(planned, focus, this.workedMinutes),
     );
     this.breakMinutes = this.recommendedBreak;
-    this.phase = "focus-done";
-    this.message = this.extraLeft > 0 ? pick(END_MESSAGES) : NO_BUDGET_MESSAGE;
   }
 
   startBreak(): void {
+    if (this.inOvertime) this.#endExtra(); // the minutes so far count
     if (this.phase !== "focus-done") return;
     this.#saveSession(this.#outcome);
     this.phase = "break";
@@ -404,7 +439,10 @@ export class Timer {
   /** The big button (and the Space key). */
   primaryAction(): void {
     this.stopAlarm();
-    this.#act(PRIMARY_ACTIONS[this.phase], () => this.#primary());
+    const action = this.inOvertime
+      ? "start the break"
+      : PRIMARY_ACTIONS[this.phase];
+    this.#act(action, () => this.#primary());
   }
 
   #primary(): void {
@@ -413,7 +451,7 @@ export class Timer {
       case "break-done":
         return this.startFocus();
       case "focus":
-        return this.pause();
+        return this.inOvertime ? this.startBreak() : this.pause();
       case "paused":
         return this.resume();
       case "focus-done":
@@ -436,6 +474,8 @@ export class Timer {
       recommendedBreak: this.recommendedBreak,
       breakKind: this.breakKind,
       startedAt: this.#startedAt,
+      extraFrom: this.extraFrom,
+      graceEndsAt: this.graceEndsAt,
     };
   }
 
@@ -444,8 +484,9 @@ export class Timer {
    * change that ends a session saves it here too.
    */
   restore(s: TimerState): void {
-    const was = this.phase;
     const sessionOver = ["break", "break-done", "idle"].includes(s.phase);
+    if (sessionOver && this.inOvertime) this.#endExtra(); // planned focus done
+    const was = this.phase;
     if (sessionOver && was === "focus-done") {
       this.#saveSession(this.#outcome);
     } else if (sessionOver && (was === "focus" || was === "paused")) {
@@ -469,6 +510,8 @@ export class Timer {
     this.breakMinutes = s.breakMinutes;
     this.recommendedBreak = s.recommendedBreak;
     this.breakKind = s.breakKind;
+    this.extraFrom = s.extraFrom ?? 0;
+    this.graceEndsAt = s.graceEndsAt ?? 0;
     this.#clock();
   }
 
@@ -487,19 +530,16 @@ export class Timer {
     this.ringing = false;
   }
 
-  /** Focus time is up: extend, start the break, or wait, as the settings say. */
+  /**
+   * Focus time is up. The planned part: extra time starts (unless the
+   * break starts by itself). The extra part: the alarm calls for the break.
+   */
   #focusTimeUp(): void {
     // In a shared room, the room decides: no one's own automatic settings
-    const { autoExtend, autoBreak } = this.gate
-      ? { autoExtend: false, autoBreak: false }
-      : settings.current;
-    if (autoExtend && !this.#autoExtended && this.extraLeft >= 5) {
-      this.#autoExtended = true;
-      this.#extend(5);
-      this.message = "5 more minutes, as you asked. Finish that thought. ✍️";
-      return;
-    }
-    this.finishFocus();
+    const autoBreak = !this.gate && settings.current.autoBreak;
+    if (this.inOvertime) this.#endExtra();
+    else if (!autoBreak && this.extraBudget > 0) return this.#startExtra();
+    else this.finishFocus();
     this.#ring("focus-end");
     notify(
       `Session done! Nice work. Time for a ${this.breakMinutes}-min ${this.breakKind === "long" ? "long break" : "break"}. ☕`,
@@ -527,6 +567,13 @@ export class Timer {
 
     if (this.phase === "focus" && now >= this.endTime) {
       this.#focusTimeUp();
+    } else if (this.inOvertime) {
+      // The extra minutes (and so the break) grow as they're worked
+      const extra = this.#extraUntil(now);
+      if (extra !== this.extensionUsed) {
+        this.extensionUsed = extra;
+        this.#planBreak();
+      }
     } else if (this.phase === "break" && now >= this.endTime) {
       this.#breakTimeUp();
     } else if (this.phase === "paused" && now >= this.pauseEndsAt) {

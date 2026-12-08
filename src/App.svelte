@@ -210,7 +210,7 @@
       <div class="mt-3 flex min-h-[3.75rem] items-start justify-center">
         {#if timer.phase === "focus-done"}
           <BreakPicker onwhy={() => nav.go("about")} />
-        {:else if timer.showExtend}
+        {:else if timer.inGrace}
           <ExtendBox />
         {/if}
       </div>

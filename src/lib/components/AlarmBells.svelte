@@ -35,16 +35,16 @@
   let shatters = $state(0);
   let snoozes = $state(0);
   let lastPhase = timer.phase;
-  let lastExtra = timer.extensionUsed;
+  let lastOvertime = timer.inOvertime;
   $effect(() => {
     const phase = timer.phase;
     if (lastPhase === "paused" && phase === "focus") untrack(() => shatters++);
     lastPhase = phase;
   });
   $effect(() => {
-    const extra = timer.extensionUsed;
-    if (extra > lastExtra) untrack(() => snoozes++);
-    lastExtra = extra;
+    const overtime = timer.inOvertime;
+    if (overtime && !lastOvertime) untrack(() => snoozes++);
+    lastOvertime = overtime;
   });
 </script>
 

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { PAUSE_MAX_MINUTES } from "$lib/budget";
   import { ordinal } from "$lib/format";
   import { draftPlan, plans, type Plan } from "$lib/plans.svelte";
   import { timer } from "$lib/timer.svelte";
@@ -57,15 +56,17 @@
     {/each}
   </div>
 
-  <p class="mt-2.5 text-[0.85rem] leading-snug text-muted">
-    {current.shortBreak} min break, {current.longBreak} min long break after every
-    {ordinal(current.longEvery)} ·
-    {timer.extraBudget === 0
-      ? "no extra time"
-      : `up to ${timer.extraBudget} min extra`} ·
-    {timer.pauseBudget} × {PAUSE_MAX_MINUTES} min pause{timer.pauseBudget === 1
-      ? ""
-      : "s"}
+  <!-- The chips already say the minutes: only what they don't -->
+  <p
+    class="mt-2.5 flex flex-wrap gap-x-1.5 text-[0.85rem] leading-snug text-muted"
+  >
+    <span>Long break every {ordinal(current.longEvery)}</span>
+    <span aria-hidden="true">·</span>
+    <span>
+      {timer.extraBudget === 0 ? "no extra" : `+${timer.extraBudget} min`}
+    </span>
+    <span aria-hidden="true">·</span>
+    <span>{timer.pauseBudget} pause{timer.pauseBudget === 1 ? "" : "s"}</span>
   </p>
   <div class="mt-2 flex gap-4">
     <button

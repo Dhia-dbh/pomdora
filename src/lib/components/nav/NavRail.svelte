@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { NAV_ITEMS, nav } from "$lib/nav.svelte";
+  import { NAV_ITEMS, REPO_URL, nav } from "$lib/nav.svelte";
   import Icon from "../Icon.svelte";
+  import StarMark from "./StarMark.svelte";
 </script>
 
 <!-- A slim icon rail on the left; it widens to show labels on hover -->
@@ -22,4 +23,17 @@
       </span>
     </button>
   {/each}
+  <a
+    href={REPO_URL}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="mt-auto flex h-11 items-center gap-3 overflow-hidden rounded-[12px] px-3 font-bold whitespace-nowrap text-muted focus-ring hover:bg-bg hover:text-fg"
+  >
+    <StarMark />
+    <span
+      class="opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
+    >
+      Star on GitHub
+    </span>
+  </a>
 </nav>

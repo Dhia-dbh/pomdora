@@ -241,24 +241,19 @@ export type Leg =
   { walk: number } | { jump: { x: number; y: number }; onto: Surface };
 
 export const MOVES = {
-  rise: 300, // the highest it can jump up, px
+  rise: 400, // the highest it can jump up, px
   reach: 480, // the farthest it can jump sideways, px
   gap: 28, // it takes off this far beside a surface above it
   lift: 28, // every jump goes at least this much above its higher end
 };
 
-/**
- * Where to take off from `a` and where to land on `b`, coming from `x`
- * and heading for `goal`. Null when the jump is too high or too far
- * (unless `any`: then it simply makes the big jump).
- */
-function hop(
+/** Every way to jump from `a` to `b` (take-off and landing x), within reach. */
+function hopWays(
   a: Surface,
   b: Surface,
   x: number,
-  goal: number,
   any = false,
-): { from: number; to: number } | null {
+): { from: number; to: number }[] {
   const ways: [number, number][] = [];
   if (b.left > a.right) {
     ways.push([a.right, b.left]); // b is on the right: from the right end
@@ -284,19 +279,49 @@ function hop(
     }
     if (ways.length === 0) ways.push([mid, mid]); // straight up, or down
   }
-  // The way with the least walking
-  const [from, to] = ways.reduce((best, way) =>
-    Math.abs(x - way[0]) + Math.abs(way[1] - goal) <
-    Math.abs(x - best[0]) + Math.abs(best[1] - goal)
-      ? way
-      : best,
-  );
-  const rise = surfaceY(a, from) - surfaceY(b, to);
-  if (!any && (rise > MOVES.rise || Math.abs(to - from) > MOVES.reach)) {
-    return null;
-  }
-  return { from, to };
+  return ways
+    .map(([from, to]) => ({ from, to }))
+    .filter(
+      ({ from, to }) =>
+        any ||
+        (surfaceY(a, from) - surfaceY(b, to) <= MOVES.rise &&
+          Math.abs(to - from) <= MOVES.reach),
+    );
 }
+
+/** The jump from `a` to `b` with the least walking, or null if out of reach. */
+function hop(
+  a: Surface,
+  b: Surface,
+  x: number,
+  goal: number,
+  any = false,
+): { from: number; to: number } | null {
+  const walking = (w: { from: number; to: number }) =>
+    Math.abs(x - w.from) + Math.abs(w.to - goal);
+  const ways = hopWays(a, b, x, any);
+  if (ways.length === 0) return null;
+  return ways.reduce((best, w) => (walking(w) < walking(best) ? w : best));
+}
+
+type Step = { on: Surface; x: number; legs: Leg[] };
+
+/** The last walk, to where it's going on the goal surface. */
+const arrive = (s: Step, end: number): Leg[] =>
+  s.x === end ? s.legs : [...s.legs, { walk: end }];
+
+/** A walk to the take-off point (if it isn't there), then the jump. */
+const jump = (s: Step, b: Surface, j: { from: number; to: number }): Step => ({
+  on: b,
+  x: j.to,
+  legs: [
+    ...s.legs,
+    ...(j.from === s.x ? [] : [{ walk: j.from }]),
+    { jump: { x: j.to, y: surfaceY(b, j.to) }, onto: b },
+  ],
+});
+
+const jumps = (legs: Leg[]) => legs.filter((l) => "jump" in l).length;
 
 /**
  * The way from one spot to another: walks along surfaces and jumps between
@@ -308,28 +333,11 @@ export function route(
   end: { on: Surface; x: number },
   surfaces: Surface[],
 ): Leg[] {
-  type Step = { on: Surface; x: number; legs: Leg[] };
-  const arrive = (s: Step): Leg[] =>
-    s.x === end.x ? s.legs : [...s.legs, { walk: end.x }];
-  const jump = (
-    s: Step,
-    b: Surface,
-    j: { from: number; to: number },
-  ): Step => ({
-    on: b,
-    x: j.to,
-    legs: [
-      ...s.legs,
-      ...(j.from === s.x ? [] : [{ walk: j.from }]),
-      { jump: { x: j.to, y: surfaceY(b, j.to) }, onto: b },
-    ],
-  });
-
   const queue: Step[] = [{ ...start, legs: [] }];
   const seen = [start.on];
   while (queue.length > 0) {
     const step = queue.shift()!;
-    if (same(step.on, end.on)) return arrive(step);
+    if (same(step.on, end.on)) return arrive(step, end.x);
     for (const b of [end.on, ...surfaces]) {
       if (seen.some((s) => same(s, b))) continue;
       const j = hop(step.on, b, step.x, end.x);
@@ -342,7 +350,54 @@ export function route(
   const first: Step = { ...start, legs: [] };
   return arrive(
     jump(first, end.on, hop(start.on, end.on, start.x, end.x, true)!),
+    end.x,
   );
+}
+
+/**
+ * Many ways from one spot to another: every chain of jumps within reach,
+ * from either end of each surface, with at most `extra` jumps more than
+ * the shortest. For variety: card by card, skipping one, round the other
+ * side. Empty when no chain gets there (`route` then makes a big jump).
+ */
+export function routes(
+  start: { on: Surface; x: number },
+  end: { on: Surface; x: number },
+  surfaces: Surface[],
+  extra = 2,
+  most = 40,
+): Leg[][] {
+  const fewest = jumps(route(start, end, surfaces));
+  const found: Leg[][] = [];
+  let budget = 5000; // steps to look at, at most: it stays quick
+  const visit = (step: Step, seen: Surface[]): void => {
+    if (found.length >= most || --budget < 0) return;
+    if (same(step.on, end.on)) {
+      found.push(arrive(step, end.x));
+      return;
+    }
+    if (jumps(step.legs) >= fewest + extra) return;
+    for (const b of [end.on, ...surfaces]) {
+      if (seen.some((s) => same(s, b))) continue;
+      for (const j of hopWays(step.on, b, step.x)) {
+        visit(jump(step, b, j), [...seen, b]);
+      }
+    }
+  };
+  visit({ ...start, legs: [] }, [start.on]);
+  return found;
+}
+
+/** One of the ways, at random; the shortest one if there's no other. */
+export function pickRoute(
+  start: { on: Surface; x: number },
+  end: { on: Surface; x: number },
+  surfaces: Surface[],
+  random: () => number = Math.random,
+): Leg[] {
+  const ways = routes(start, end, surfaces);
+  if (ways.length === 0) return route(start, end, surfaces);
+  return ways[Math.floor(random() * ways.length)];
 }
 
 /**

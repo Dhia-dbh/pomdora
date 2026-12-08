@@ -504,7 +504,7 @@
     after(calmMotion() ? 900 : 3600, () => {
       if (cursor.hintOnce()) {
         toasts.show(
-          "Your cursor got bitten! 🍅 It grows back as you focus, or a patch from the shop fixes it now. 🩹",
+          "Your cursor got bitten! 🍅 It grows back as you focus, or press “Patch me” 🩹 at the top.",
           9000,
         );
       }

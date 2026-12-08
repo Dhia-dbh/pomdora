@@ -153,6 +153,12 @@
     scrollbar-color: var(--line) transparent;
   }
 
+  /* A click (or a double click) on a button never selects its text */
+  :is(button, summary, [role="button"], [role="radio"], [role="tab"]) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   ::selection {
     background: color-mix(in oklab, var(--focus) 32%, transparent);
     color: var(--fg);

@@ -153,10 +153,17 @@
     scrollbar-color: var(--line) transparent;
   }
 
-  /* A click (or a double click) on a button never selects its text */
+  /* It's an app, not a page: clicks and double clicks never select its
+     text (the clock, the companion's words, buttons). Only the reading
+     part (App's #more) and text fields can be selected. */
+  body,
   :is(button, summary, [role="button"], [role="radio"], [role="tab"]) {
     -webkit-user-select: none;
     user-select: none;
+  }
+  :is(input, textarea, [contenteditable]) {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   ::selection {

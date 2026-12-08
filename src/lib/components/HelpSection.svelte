@@ -7,7 +7,8 @@
   <h2 id="help" class="text-[1.05rem] font-extrabold">Help & support</h2>
   <div class="mt-4 grid gap-3 text-muted [&_a]:link [&_strong]:text-fg">
     <p>
-      <strong>Keyboard:</strong> <kbd>Space</kbd> starts or pauses, <kbd>R</kbd> resets.
+      <strong>Keyboard:</strong> <kbd>Space</kbd> starts or pauses, hold
+      <kbd>R</kbd> for 3 seconds to stop.
     </p>
     <p>
       <strong>Your data stays yours.</strong> Your sessions, coins and settings

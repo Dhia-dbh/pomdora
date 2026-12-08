@@ -465,3 +465,63 @@ describe("Study rooms", () => {
     expect(timer.sessionMinutes).toBe(25);
   });
 });
+
+describe("Stopping", () => {
+  /** A finished session, counted, no break. */
+  function finishOne(): void {
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.reset();
+  }
+
+  test("a stopped session doesn't count, and the clock is full again", () => {
+    finishOne();
+    timer.startFocus();
+    wait(10 * MINUTE);
+    timer.reset(); // stopped mid-session
+    expect(timer.phase).toBe("idle");
+    expect(timer.cycleDone).toBe(1);
+    expect(history.today.sessions).toBe(1);
+  });
+
+  test("a stop longer than the long break starts a fresh cycle", () => {
+    finishOne();
+    finishOne();
+    expect(timer.cycleDone).toBe(2);
+    timer.startFocus();
+    wait(5 * MINUTE);
+    timer.reset();
+    wait(16 * MINUTE); // Classic's long break is 15 min
+    timer.startFocus();
+    expect(timer.cycleDone).toBe(0);
+    expect(timer.message).toMatch(/fresh start/i);
+    // It takes four new sessions to reach the long break
+    wait(25 * MINUTE);
+    timer.reset(); // the 1st, counted
+    finishOne();
+    finishOne();
+    expect(timer.cycleDone).toBe(3);
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(timer.breakKind).toBe("long");
+    timer.reset();
+    expect(timer.cycleDone).toBe(0); // 4 done: a new round
+  });
+
+  test("a short stop keeps the cycle going", () => {
+    finishOne();
+    finishOne();
+    timer.startFocus();
+    wait(5 * MINUTE);
+    timer.reset();
+    wait(10 * MINUTE);
+    timer.startFocus();
+    expect(timer.cycleDone).toBe(2);
+    wait(25 * MINUTE);
+    expect(timer.breakKind).toBe("short");
+    timer.reset();
+    timer.startFocus();
+    wait(25 * MINUTE);
+    expect(timer.breakKind).toBe("long"); // the 4th of the round
+  });
+});

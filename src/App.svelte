@@ -31,6 +31,7 @@
   import { room } from "$lib/online/room.svelte";
   import { desktop, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
+  import { stopHold } from "$lib/stop.svelte";
   import { streak } from "$lib/streak.svelte";
   import { ambient, unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
@@ -169,12 +170,16 @@
       event.preventDefault(); // no scrolling, and no "click" on a mouse-focused button
       if (!timer.primaryDisabled) timer.primaryAction();
     } else if (event.key.toLowerCase() === "r" && timer.isRunning) {
-      timer.reset();
+      stopHold.begin(); // held for 3 s, it stops the session
     }
+  }
+
+  function onkeyup(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() === "r") stopHold.end();
   }
 </script>
 
-<svelte:window {onkeydown} {onpointerdown} {onmousedown} />
+<svelte:window {onkeydown} {onkeyup} {onpointerdown} {onmousedown} />
 <svelte:head><title>{title}</title></svelte:head>
 
 <!-- The first screen holds the whole app; scrolling only reveals the

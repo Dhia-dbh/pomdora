@@ -20,6 +20,9 @@ export interface NavItem {
   icon: IconName;
 }
 
+/** Where the code lives (the menu's "Star on GitHub"). */
+export const REPO_URL = "https://github.com/Dhia-dbh/pomdora";
+
 /** The sidebar, top to bottom. Later features add their own entries. */
 export const NAV_ITEMS: NavItem[] = [
   { id: "history", label: "History & streak", icon: "calendar" },

@@ -43,17 +43,11 @@
   />
   <Switch
     bind:checked={s.autoBreak}
-    hint="The alarm still rings, so you know it's time to stop."
+    hint="No extra time. The alarm still rings, so you know it's time to stop."
   >
     Start the break by itself
   </Switch>
   <Switch bind:checked={s.autoFocus}>Start the next session by itself</Switch>
-  <Switch
-    bind:checked={s.autoExtend}
-    hint="Once per session, from your extra-time budget."
-  >
-    Add 5 extra minutes when focus ends
-  </Switch>
 
   <h3 class={section}>Sounds</h3>
   <SoundSettings />

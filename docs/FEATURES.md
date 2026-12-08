@@ -89,13 +89,16 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 - **Focus starts:** two old alarm-clock bells and a hammer pop up on top of the ring with a springy overshoot, then wobble faintly as it ticks.
 - **Pause:** frost creeps over the bells and they go still. **Resume:** the ice shatters off in small shards.
 - **Phase ends** (focus → done, break → done): the bells shake, the hammer strikes, and sound waves ripple out from the ring.
-- **Extension:** a short amber "snooze" bounce.
+- **Extra time starts:** a short amber "snooze" bounce.
 - **Break:** the bells turn mint.
 - **Reset:** the bells sink back into the circle.
 
 **Stopping the alarm**
 
-- While it rings, a bar shows **Stop**, **+5** and **+10**. The +5 and +10 buttons only appear when there is extra time left in the budget.
+- **When planned focus ends,** it chimes once and the extra time (the whole budget, once per session) starts counting. A break started in the first 30 s counts as focus, not as extra time. In those 30 s, a **Need more time** button takes the extra time straight away.
+- A break can start at any point during extra time; the extra minutes worked count, and the break grows with them.
+- **When the extra time ends,** the alarm rings in full to call for the break. Time spent after that isn't counted as focus.
+- While it rings, a bar shows **Stop**.
 - How it stops depends on the settings (§12).
 
 **Smaller touches**
@@ -214,9 +217,8 @@ Coins are spinning gold coins. Earning one plays a little coin flip and sound.
 - **Focus:** plan (built-in or custom), streak minimum.
 - **Alarm:**
   - Stop: after 5 / 10 / 30 s, or ring until dismissed
-  - When focus ends: wait for me / start the break automatically
+  - When focus ends: extra time / start the break automatically (no extra time)
   - When the break ends: wait for me / start the next session automatically
-  - Add +5 automatically when focus ends (off by default, uses the budget)
   - Alarm sound and volume
 - **Ambient:** sound, volume, keep playing during breaks.
 - **Notifications:** one switch per desktop notification type.

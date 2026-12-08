@@ -10,7 +10,7 @@ import { plans } from "$lib/plans.svelte";
 import { DEFAULT_SETTINGS, settings } from "$lib/settings.svelte";
 import { chime } from "$lib/sound";
 import { streak } from "$lib/streak.svelte";
-import { Timer } from "$lib/timer.svelte";
+import { EXTRA_GRACE_MS, Timer } from "$lib/timer.svelte";
 
 vi.mock("$lib/sound", () => ({ chime: vi.fn(), unlockAudio: vi.fn() }));
 
@@ -20,6 +20,12 @@ let timer: Timer;
 function wait(ms: number): void {
   vi.advanceTimersByTime(ms);
   timer.tick();
+}
+
+/** Planned focus, then all of the extra time: the session is over. */
+function finishWithExtra(): void {
+  wait(timer.sessionMinutes * MINUTE); // planned focus done: extra time starts
+  wait(timer.extraBudget * MINUTE);
 }
 
 beforeEach(() => {
@@ -71,32 +77,96 @@ describe("Timer", () => {
     expect(timer.message).toBe("Pause over. Back to it.");
   });
 
-  test("extends while running, only within the budget", () => {
+  test("when focus ends, extra time starts counting by itself", () => {
     timer.startFocus(); // 25 min: 10 extra minutes
-    timer.extend(10);
-    expect(timer.remaining).toBe(35 * MINUTE);
-    timer.extend(5); // nothing left
-    expect(timer.extensionUsed).toBe(10);
+    wait(25 * MINUTE);
+    expect(timer.phase).toBe("focus");
+    expect(timer.inOvertime).toBe(true);
+    expect(timer.phaseLabel).toBe("Extra time");
+    expect(timer.remaining).toBe(10 * MINUTE);
+    expect(timer.primaryLabel).toBe("Start 5-min break");
+    wait(4 * MINUTE);
+    expect(timer.extensionUsed).toBe(4);
+    wait(6 * MINUTE);
+    expect(timer.phase).toBe("focus-done");
+    expect(timer.workedMinutes).toBe(35);
+    expect(timer.breakMinutes).toBe(7);
   });
 
-  test("extends after the session has ended, starting from now", () => {
+  test("a break in the first 30 s counts as focus, not as extra time", () => {
     timer.startFocus();
     wait(25 * MINUTE);
-    expect(timer.phase).toBe("focus-done");
-    expect(timer.showExtend).toBe(true);
-    wait(1 * MINUTE);
-    timer.extend(5);
+    wait(20 * 1000);
+    expect(timer.inGrace).toBe(true);
+    timer.primaryAction(); // "Start 5-min break"
+    expect(timer.phase).toBe("break");
+    expect(history.sessions[0]).toMatchObject({
+      end: new Date(2026, 11, 7, 9, 25, 20).getTime(),
+      workedMin: 25,
+      extraMin: 0,
+    });
+  });
+
+  test("a break during extra time counts the extra minutes worked", () => {
+    timer.startFocus();
+    wait(25 * MINUTE);
+    wait(EXTRA_GRACE_MS);
+    expect(timer.inGrace).toBe(false);
+    wait(6 * MINUTE);
+    timer.primaryAction();
+    expect(timer.phase).toBe("break");
+    expect(timer.breakMinutes).toBe(6);
+    expect(history.sessions[0]).toMatchObject({ workedMin: 31, extraMin: 6 });
+  });
+
+  test("'Need more time' takes the extra time without waiting", () => {
+    timer.startFocus();
+    wait(25 * MINUTE);
+    wait(10 * 1000);
+    timer.takeExtra();
+    expect(timer.inGrace).toBe(false);
+    expect(timer.inOvertime).toBe(true);
+    wait(MINUTE);
+    expect(timer.extensionUsed).toBe(1);
+  });
+
+  test("time after the extra time isn't counted", () => {
+    timer.startFocus();
+    finishWithExtra();
+    wait(7 * MINUTE); // the break waits
+    timer.startBreak();
+    expect(history.sessions[0]).toMatchObject({
+      end: new Date(2026, 11, 7, 9, 35).getTime(),
+      workedMin: 35,
+      extraMin: 10,
+    });
+  });
+
+  test("no pauses during extra time", () => {
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.pause();
     expect(timer.phase).toBe("focus");
-    expect(timer.remaining).toBe(5 * MINUTE);
+    expect(timer.pausesUsed).toBe(0);
+    expect(timer.primaryDisabled).toBe(false);
+  });
+
+  test("without an extra-time budget, the session just ends", () => {
+    plans.select("deep");
+    timer.planOverride = { ...timer.plan, focus: 90 };
+    timer.startFocus();
+    wait(90 * MINUTE);
+    expect(timer.phase).toBe("focus-done");
+    expect(timer.ringing).toBe(true);
+    timer.planOverride = null;
   });
 
   test("the break grows with the time worked and stays between 3 and 30", () => {
-    plans.select("deep"); // 50 min focus, 10 min break
+    plans.select("deep"); // 50 min focus, 10 min break, 25 extra
     timer.startFocus();
-    timer.extend(15);
-    wait(65 * MINUTE);
+    finishWithExtra(); // 75 min worked
     expect(timer.phase).toBe("focus-done");
-    expect(timer.breakMinutes).toBe(13);
+    expect(timer.breakMinutes).toBe(15);
     for (let i = 0; i < 40; i++) timer.changeBreak(1);
     expect(timer.breakMinutes).toBe(30);
     for (let i = 0; i < 40; i++) timer.changeBreak(-1);
@@ -109,8 +179,8 @@ describe("Timer", () => {
     timer.pause();
     wait(1 * MINUTE);
     timer.resume();
-    timer.extend(5);
-    wait(25 * MINUTE);
+    wait(20 * MINUTE); // planned focus done
+    wait(5 * MINUTE); // and 5 extra minutes
     timer.primaryAction(); // "Start 6-min break"
     expect(timer.phase).toBe("break");
     expect(history.sessions).toHaveLength(1);
@@ -209,21 +279,24 @@ describe("Timer", () => {
 });
 
 describe("Alarm and automatic settings", () => {
-  test("the alarm rings for the chosen time, chiming again and again", () => {
+  test("the end of planned focus chimes once, the end of extra time rings", () => {
     settings.current.alarmSeconds = 10;
     timer.startFocus();
     wait(25 * MINUTE);
-    expect(timer.ringing).toBe(true);
     expect(chime).toHaveBeenCalledTimes(1);
+    expect(timer.ringing).toBe(false);
+    wait(10 * MINUTE);
+    expect(timer.ringing).toBe(true);
+    expect(chime).toHaveBeenCalledTimes(2);
     for (let i = 0; i < 40; i++) wait(250); // 10 seconds
     expect(timer.ringing).toBe(false);
-    expect(chime).toHaveBeenCalledTimes(4); // at 0, 2.5, 5 and 7.5 s
+    expect(chime).toHaveBeenCalledTimes(5); // 4 rings: at 0, 2.5, 5 and 7.5 s
   });
 
   test("'until I stop it' keeps ringing until Stop", () => {
     settings.current.alarmSeconds = 0;
     timer.startFocus();
-    wait(25 * MINUTE);
+    finishWithExtra();
     wait(10 * MINUTE);
     expect(timer.ringing).toBe(true);
     timer.stopAlarm();
@@ -231,13 +304,10 @@ describe("Alarm and automatic settings", () => {
     expect(timer.phase).toBe("focus-done");
   });
 
-  test("starting the break or extending stops the alarm", () => {
+  test("starting the break stops the alarm", () => {
     settings.current.alarmSeconds = 0;
     timer.startFocus();
-    wait(25 * MINUTE);
-    timer.extend(5);
-    expect(timer.ringing).toBe(false);
-    wait(5 * MINUTE);
+    finishWithExtra();
     expect(timer.ringing).toBe(true);
     timer.primaryAction();
     expect(timer.ringing).toBe(false);
@@ -248,25 +318,13 @@ describe("Alarm and automatic settings", () => {
     settings.current.autoBreak = true;
     settings.current.autoFocus = true;
     timer.startFocus();
-    wait(25 * MINUTE);
+    wait(25 * MINUTE); // no extra time: straight to the break
     expect(timer.phase).toBe("break");
     expect(timer.ringing).toBe(true); // still rings, so you know to stop
     expect(history.sessions).toHaveLength(1);
     wait(5 * MINUTE);
     expect(timer.phase).toBe("focus");
     expect(timer.remaining).toBe(25 * MINUTE);
-  });
-
-  test("5 extra minutes can be added once, by themselves", () => {
-    settings.current.autoExtend = true;
-    timer.startFocus();
-    wait(25 * MINUTE);
-    expect(timer.phase).toBe("focus");
-    expect(timer.extensionUsed).toBe(5);
-    expect(timer.ringing).toBe(false);
-    wait(5 * MINUTE);
-    expect(timer.phase).toBe("focus-done"); // only once per session
-    expect(timer.extensionUsed).toBe(5);
   });
 
   test("settings saved by an older version get the new defaults", async () => {
@@ -344,8 +402,11 @@ describe("Notifications", () => {
   test("the end of a session shows a toast and a desktop notification", () => {
     timer.startFocus();
     wait(25 * MINUTE);
-    expect(toasts.list.at(-1)?.text).toMatch(/Session done/);
+    expect(toasts.list.at(-1)?.text).toMatch(/Focus done/);
     expect(sent).toEqual([expect.objectContaining({ tag: "focus-end" })]);
+    wait(10 * MINUTE); // and the extra time
+    expect(toasts.list.at(-1)?.text).toMatch(/Session done/);
+    expect(sent).toHaveLength(2);
   });
 
   test("no desktop notification while the tab is visible", () => {

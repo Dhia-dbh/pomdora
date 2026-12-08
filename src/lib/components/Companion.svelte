@@ -27,6 +27,7 @@
   import { FLAVOURS, HOTSPOT, PIECE_MIDDLE, pieceSvg } from "$lib/cursor";
   import { cursor } from "$lib/cursor.svelte";
   import { pick } from "$lib/format";
+  import { toasts } from "$lib/notify.svelte";
   import { crunch } from "$lib/sound";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { timer } from "$lib/timer.svelte";
@@ -127,7 +128,7 @@
   const later = new Set<number>(); // the steps of a bite
 
   // The bite, on screen
-  const TEAR_MS = 240; // the piece hangs on a moment before it flies
+  const TEAR_MS = 420; // the jaws snap shut, then the piece flies
   const CHEWS = 3;
   const CHEW_MS = 670; // one chomp animation
   const CRUMB_MS = 650;
@@ -142,6 +143,28 @@
     src: string;
   } | null>(null);
   let snap = $state<{ id: number; x: number; y: number } | null>(null);
+  /** The jaws closing on the cursor, around the bitten corner. */
+  let jaws = $state<{ id: number; x: number; y: number } | null>(null);
+
+  /** One jaw in pixels (gum, teeth, outline); the other is it upside down. */
+  const JAW = [
+    "..DDDDDDDDDDDDDDDD..",
+    ".DGGGGGGGGGGGGGGGGD.",
+    ".DGGGGGGGGGGGGGGGGD.",
+    ".DWWWDWWWDWWWDWWWDD.",
+    "..DWD.DWD.DWD.DWD...",
+    "...D...D...D...D....",
+  ];
+  const JAW_COLOURS: Record<string, string> = {
+    D: "#2b1a14",
+    G: "#e8463c",
+    W: "#ffffff",
+  };
+  const jawPixels = JAW.flatMap((row, y) =>
+    [...row].flatMap((c, x) =>
+      JAW_COLOURS[c] ? [{ x, y, fill: JAW_COLOURS[c] }] : [],
+    ),
+  );
   let crumbs = $state<
     { id: number; at: { x: number; y: number }; path: Path; colour: string }[]
   >([]);
@@ -471,8 +494,21 @@
    * where it gets chewed (crumbs, crunches), then a word on the flavour.
    */
   function bite(opening?: string): void {
-    if (!cursor.bite()) return;
+    // During a session, a bite is kept until focus heals it
+    const lasting = timer.phase === "focus" || timer.phase === "paused";
+    if (!cursor.bite(lasting)) {
+      if (opening) say(opening);
+      return;
+    }
     const flavour = cursor.flavour;
+    after(calmMotion() ? 900 : 3600, () => {
+      if (cursor.hintOnce()) {
+        toasts.show(
+          "Your cursor got bitten! 🍅 It grows back as you focus, or a patch from the shop fixes it now. 🩹",
+          9000,
+        );
+      }
+    });
     if (mode === "home") pos = homeFeet();
     mode = "chomp";
     chewing = false;
@@ -507,8 +543,10 @@
         src: `data:image/svg+xml,${encodeURIComponent(pieceSvg(flavour))}`,
       };
       snap = { id: made, x: pointer.x, y: pointer.y };
+      jaws = { id: made, ...start };
       sprinkle(start, 4, [fill, rim]);
       flight = morsel.ms;
+      after(TEAR_MS, () => (jaws = null));
       after(900, () => (snap = null));
     }
     // In the mouth: a few chews, crumbs flying, then a word on the taste
@@ -526,7 +564,9 @@
     after(flight + CHEWS * CHEW_MS, () => {
       chewing = false;
       say(FLAVOUR_REACTIONS[flavour]);
-      after(900, goHome);
+      // A bite that's kept: a word on how to get it back
+      if (lasting) after(1600, () => goHome(pick(SAYINGS.keep)));
+      else after(900, goHome);
     });
   }
 
@@ -842,19 +882,18 @@
     lastPhase = phase;
   });
 
-  // Coming back to the tab while the timer runs: caught you!
+  // Back to the tab in the middle of focus: caught you! (Breaks are yours)
   let hiddenAt = 0;
   function onvisibilitychange(): void {
     if (document.hidden) {
       hiddenAt = Date.now();
     } else if (
       settings.current.companion &&
-      timer.isRunning &&
+      timer.phase === "focus" &&
       hiddenAt &&
-      Date.now() - hiddenAt > 10_000 &&
-      !cursor.bitten
+      Date.now() - hiddenAt > 10_000
     ) {
-      bite(SAYINGS.caught);
+      bite(pick(SAYINGS.caught));
     }
   }
 
@@ -931,6 +970,31 @@
           grow: 1.6,
         }}
       />
+    {/key}
+  {/if}
+  {#if jaws}
+    <!-- Jaws snap shut on the cursor's corner, then the piece is torn off -->
+    {#key jaws.id}
+      <div
+        class="pointer-events-none fixed z-50"
+        style:left="{jaws.x - 30}px"
+        style:top="{jaws.y - 18}px"
+        aria-hidden="true"
+      >
+        {#each ["upper", "lower"] as side (side)}
+          <svg
+            class="jaw {side} block"
+            width="60"
+            height="18"
+            viewBox="0 0 20 6"
+            shape-rendering="crispEdges"
+          >
+            {#each jawPixels as p, i (i)}
+              <rect x={p.x} y={p.y} width="1" height="1" fill={p.fill} />
+            {/each}
+          </svg>
+        {/each}
+      </div>
     {/key}
   {/if}
   {#if snap}
@@ -1057,6 +1121,48 @@
 {/if}
 
 <style>
+  /* The jaws: in, shut tight for a moment, then open and gone */
+  .jaw {
+    animation: 0.42s ease-in both;
+  }
+  .jaw.upper {
+    animation-name: jaw-upper;
+  }
+  .jaw.lower {
+    margin-left: 6px; /* its teeth fit between the upper ones */
+    scale: 1 -1;
+    animation-name: jaw-lower;
+  }
+  @keyframes jaw-upper {
+    0% {
+      opacity: 0;
+      translate: 0 -26px;
+    }
+    35%,
+    62% {
+      opacity: 1;
+      translate: 0 3px;
+    }
+    100% {
+      opacity: 0;
+      translate: 0 -20px;
+    }
+  }
+  @keyframes jaw-lower {
+    0% {
+      opacity: 0;
+      translate: 0 26px;
+    }
+    35%,
+    62% {
+      opacity: 1;
+      translate: 0 -3px;
+    }
+    100% {
+      opacity: 0;
+      translate: 0 20px;
+    }
+  }
   .star {
     filter: drop-shadow(0 0 1px #2b1a14);
   }

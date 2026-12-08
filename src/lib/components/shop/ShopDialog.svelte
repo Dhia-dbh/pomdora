@@ -2,6 +2,7 @@
   import { FINISH_BONUS, FIRST_OF_DAY_BONUS, PRICES } from "$lib/coins";
   import { BOXES, HATS, type BoxId, type HatId } from "$lib/companion";
   import { FLAVOURS, WHOLE, cursorSvg, type Flavour } from "$lib/cursor";
+  import { cursor } from "$lib/cursor.svelte";
   import { inventory } from "$lib/inventory.svelte";
   import { toasts } from "$lib/notify.svelte";
   import { settings } from "$lib/settings.svelte";
@@ -14,6 +15,7 @@
   import Dialog from "../Dialog.svelte";
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
+  import PatchButton from "./PatchButton.svelte";
   import Price from "./Price.svelte";
   import ShopItem from "./ShopItem.svelte";
 
@@ -165,6 +167,17 @@
   </div>
 
   <h3 class={section}>Cursor flavours</h3>
+  <div
+    class="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-bg p-3"
+  >
+    <p class="flex items-center gap-2 font-semibold">
+      <Icon name="bandage" class="text-focus" />
+      {cursor.bitten
+        ? "Bitten? A patch heals it right away."
+        : "Your cursor is whole. A patch heals a bite right away."}
+    </p>
+    <PatchButton />
+  </div>
   <div class={grid}>
     {#each flavours as id (id)}
       {@const f = FLAVOURS[id]}

@@ -1,6 +1,7 @@
 // ==========================================================
-// cursor.svelte.ts: the cursor in use, and its bite (saved, so a bite
-// lasts until it heals, even across visits).
+// cursor.svelte.ts: the cursor in use, and its bite. A bite during a
+// session is saved until it heals, even across visits; one outside a
+// session is just for fun, and gone after a reload.
 // ==========================================================
 import {
   WHOLE,
@@ -10,20 +11,26 @@ import {
   type Flavour,
   FLAVOURS,
 } from "./cursor";
+import { PRICES } from "./coins";
 import { inventory } from "./inventory.svelte";
 import { persisted } from "./persisted.svelte";
 import { settings } from "./settings.svelte";
+import { wallet } from "./wallet.svelte";
 
 const stage = persisted<BiteStage>("pomdora:bite", WHOLE);
 
+const hinted = persisted("pomdora:bite-hint", false);
+
 class Cursor {
   #quarter = 0;
+  /** A bite outside a session: kept in memory only. */
+  #fleeting = $state<BiteStage | null>(null);
 
   get stage(): BiteStage {
-    return stage.current;
+    return this.#fleeting ?? stage.current;
   }
   get bitten(): boolean {
-    return stage.current < WHOLE;
+    return this.stage < WHOLE;
   }
 
   unlocked(flavour: Flavour): boolean {
@@ -39,21 +46,49 @@ class Cursor {
   /** The CSS cursor to use, or "" for the system's own. */
   get css(): string {
     if (settings.current.systemCursor) return "";
-    return cursorCss(this.flavour, stage.current);
+    return cursorCss(this.flavour, this.stage);
   }
 
-  /** The companion took a bite. Returns false if it was already bitten. */
-  bite(): boolean {
-    if (this.bitten) return false;
-    stage.current = 0;
+  /**
+   * The companion took a bite: saved if `lasting` (during a session).
+   * Returns false if the cursor was already bitten.
+   */
+  bite(lasting: boolean): boolean {
+    if (this.bitten) {
+      // A just-for-fun bite, and now caught during a session: it sticks
+      if (lasting && this.#fleeting !== null) {
+        stage.current = this.#fleeting;
+        this.#fleeting = null;
+      }
+      return false;
+    }
+    if (lasting) stage.current = 0;
+    else this.#fleeting = 0;
+    return true;
+  }
+
+  /** A patch from the shop: whole again, right away. */
+  patch(): boolean {
+    if (!this.bitten || !wallet.spend(PRICES.patch)) return false;
+    this.#fleeting = null;
+    stage.current = WHOLE;
+    return true;
+  }
+
+  /** True the first time it's asked: the tip on how a bite heals. */
+  hintOnce(): boolean {
+    if (hinted.current) return false;
+    hinted.current = true;
     return true;
   }
 
   /** Called on every tick of the timer: focus heals the bite. */
   track(phase: string, progress: number): void {
-    const next = heal(stage.current, this.#quarter, phase, progress);
+    const next = heal(this.stage, this.#quarter, phase, progress);
     this.#quarter = next.quarter;
-    if (next.stage !== stage.current) stage.current = next.stage;
+    if (next.stage === this.stage) return;
+    if (this.#fleeting === null) stage.current = next.stage;
+    else this.#fleeting = next.stage === WHOLE ? null : next.stage;
   }
 }
 

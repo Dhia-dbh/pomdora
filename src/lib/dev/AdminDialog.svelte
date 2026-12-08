@@ -168,8 +168,11 @@
     <Button variant="quiet" onclick={() => wallet.earn(100, "from the admin")}>
       +100 coins
     </Button>
-    <Button variant="quiet" onclick={() => cursor.bite()}>
-      Bite the cursor
+    <Button variant="quiet" onclick={() => cursor.bite(false)}>
+      Bite the cursor (just for fun)
+    </Button>
+    <Button variant="quiet" onclick={() => cursor.bite(true)}>
+      Bite the cursor (saved)
     </Button>
     <Button variant="quiet" onclick={() => cursor.track("focus-done", 1)}>
       Heal the cursor

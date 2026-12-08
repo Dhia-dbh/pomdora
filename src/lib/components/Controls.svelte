@@ -5,9 +5,10 @@
   import { wallet } from "$lib/wallet.svelte";
   import Button from "./Button.svelte";
   import Coin from "./Coin.svelte";
+  import StopButton from "./StopButton.svelte";
 </script>
 
-<div class="flex flex-wrap justify-center gap-3">
+<div class="flex flex-wrap items-center justify-center gap-3">
   <!-- The companion's chase stops here: it's the safe zone -->
   <Button
     data-safe-zone
@@ -19,14 +20,9 @@
   >
     {timer.primaryLabel}
   </Button>
+  <!-- Hold to stop: a small button, so it never competes with Start -->
   {#if timer.isRunning}
-    <Button
-      variant="quiet"
-      disabled={!room.canControl}
-      onclick={() => timer.reset()}
-    >
-      Reset
-    </Button>
+    <StopButton />
   {/if}
   <!-- The "Good enough pass": finish early, in the last 20 % -->
   {#if timer.canFinishEarly && !room.shared}

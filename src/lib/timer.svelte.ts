@@ -22,9 +22,11 @@ import {
   phaseLabel,
 } from "./copy";
 import { PASS_FROM, PRICES } from "./coins";
+import { dayKey } from "./dates";
 import { MINUTE, pick } from "./format";
 import { history, type Outcome } from "./history.svelte";
 import { notify } from "./notify.svelte";
+import { persisted } from "./persisted.svelte";
 import { plans, type Plan } from "./plans.svelte";
 import { settings } from "./settings.svelte";
 import { streak } from "./streak.svelte";
@@ -58,6 +60,12 @@ export interface TimerState {
 
 /** While the alarm rings, it chimes again this often. */
 const CHIME_EVERY_MS = 2500;
+
+/**
+ * The long-break cycle counts today's finished sessions from `base`. After
+ * a stop, a gap longer than the long break starts a fresh cycle.
+ */
+const cycle = persisted("pomdora:cycle", { day: "", base: 0, stoppedAt: 0 });
 
 /** A heads-up this long before a pause ends by itself. */
 const PAUSE_WARNING_MS = 30 * 1000;
@@ -110,7 +118,12 @@ export class Timer {
   get cycleDone(): number {
     const every = this.plan.longEvery;
     if (this.phase === "break" && this.breakKind === "long") return every;
-    return history.today.sessions % every;
+    return this.#cycleSessions % every;
+  }
+  /** Today's finished sessions in this cycle (since a fresh start). */
+  get #cycleSessions(): number {
+    const { day, base } = cycle.current;
+    return history.today.sessions - (day === dayKey() ? base : 0);
   }
   get extraBudget(): number {
     return extensionBudget(this.sessionMinutes);
@@ -235,11 +248,28 @@ export class Timer {
   }
 
   startFocus(): void {
+    // Stopped for longer than a long break: a fresh cycle, from session one
+    const { stoppedAt } = cycle.current;
+    const fresh =
+      stoppedAt > 0 &&
+      this.#clock() - stoppedAt > this.plan.longBreak * MINUTE &&
+      this.#cycleSessions > 0;
+    if (fresh) {
+      cycle.current = {
+        day: dayKey(),
+        base: history.today.sessions,
+        stoppedAt: 0,
+      };
+    } else if (stoppedAt > 0) {
+      cycle.current = { ...cycle.current, stoppedAt: 0 };
+    }
     this.#clearSession();
     this.phase = "focus";
     this.#startedAt = this.#clock();
     this.endTime = this.#startedAt + this.sessionMinutes * MINUTE;
-    this.message = "Focus. One thing at a time.";
+    this.message = fresh
+      ? "A fresh start: a new round begins. 🌱"
+      : "Focus. One thing at a time.";
   }
 
   setPlan(id: string): void {
@@ -311,7 +341,8 @@ export class Timer {
     }
     this.#clearSession();
     this.phase = "idle";
-    this.message = "Reset. Start again whenever you're ready.";
+    this.message = "Stopped. A full session is ready when you are.";
+    cycle.current = { ...cycle.current, stoppedAt: this.#clock() };
   }
 
   get #outcome(): Outcome {
@@ -335,7 +366,7 @@ export class Timer {
   finishFocus(): void {
     this.#focusEndedAt = this.endTime;
     const { focus, shortBreak, longBreak, longEvery } = this.plan;
-    this.breakKind = breakKindAfter(history.today.sessions, longEvery);
+    this.breakKind = breakKindAfter(this.#cycleSessions, longEvery);
     const planned = this.breakKind === "long" ? longBreak : shortBreak;
     this.recommendedBreak = this.#clampBreak(
       breakLength(planned, focus, this.workedMinutes),

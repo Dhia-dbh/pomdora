@@ -11,11 +11,9 @@ import {
   type Flavour,
   FLAVOURS,
 } from "./cursor";
-import { PRICES } from "./coins";
 import { inventory } from "./inventory.svelte";
 import { persisted } from "./persisted.svelte";
 import { settings } from "./settings.svelte";
-import { wallet } from "./wallet.svelte";
 
 const stage = persisted<BiteStage>("pomdora:bite", WHOLE);
 
@@ -67,12 +65,10 @@ class Cursor {
     return true;
   }
 
-  /** A patch from the shop: whole again, right away. */
-  patch(): boolean {
-    if (!this.bitten || !wallet.spend(PRICES.patch)) return false;
+  /** "Patch me": whole again, right away (free, as often as you like). */
+  patch(): void {
     this.#fleeting = null;
     stage.current = WHOLE;
-    return true;
   }
 
   /** True the first time it's asked: the tip on how a bite heals. */

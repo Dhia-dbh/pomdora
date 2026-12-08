@@ -3,7 +3,7 @@
   import { cursor } from "$lib/cursor.svelte";
   import { settings } from "$lib/settings.svelte";
   import Icon from "./Icon.svelte";
-  import PatchButton from "./shop/PatchButton.svelte";
+  import PatchButton from "./PatchButton.svelte";
   import Switch from "./Switch.svelte";
 
   const s = $derived(settings.current);

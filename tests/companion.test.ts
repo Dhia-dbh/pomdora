@@ -329,3 +329,59 @@ describe("blown off balance", () => {
     expect(p).toEqual(home);
   });
 });
+
+describe("many ways home", () => {
+  // The side panel at 1920 × 1080: four cards, one above the other
+  const box = { left: 937, right: 961, top: 340, home: true };
+  const cards = [
+    { left: 1189, right: 1453, top: 286 },
+    { left: 1189, right: 1453, top: 368 },
+    { left: 1189, right: 1453, top: 541 },
+    { left: 1189, right: 1453, top: 713 },
+  ];
+  const floor = { left: 32, right: 1888, top: 1076 };
+  const all = [box, ...cards, floor];
+  const start = { on: floor, x: 1350 };
+  const end = { on: box, x: 949 };
+
+  test("from the floor under the side panel, it climbs the cards", async () => {
+    const { route } = await import("$lib/companion");
+    const legs = route(start, end, all);
+    const onto = legs.flatMap((l) => ("jump" in l ? [l.onto] : []));
+    expect(onto.length).toBeGreaterThan(1); // not one big jump
+    expect(onto[0]).toBe(cards[3]); // the lowest card first
+    expect(onto.at(-1)).toBe(box);
+  });
+
+  test("it knows many ways, all within reach, all ending in the box", async () => {
+    const { MOVES, routes, surfaceY } = await import("$lib/companion");
+    const ways = routes(start, end, all);
+    expect(ways.length).toBeGreaterThan(3);
+    const shapes = new Set(
+      ways.map((w) =>
+        w.flatMap((l) => ("jump" in l ? [all.indexOf(l.onto)] : [])).join(">"),
+      ),
+    );
+    expect(shapes.size).toBeGreaterThan(2); // really different paths
+    for (const legs of ways) {
+      expect(legs.at(-1)).toEqual({ walk: end.x });
+      let at = { ...start };
+      for (const leg of legs) {
+        if ("walk" in leg) at = { ...at, x: leg.walk };
+        else {
+          const rise = surfaceY(at.on, at.x) - leg.jump.y;
+          expect(rise).toBeLessThanOrEqual(MOVES.rise);
+          at = { on: leg.onto, x: leg.jump.x };
+        }
+      }
+      expect(at.on).toBe(box);
+    }
+  });
+
+  test("it picks one of them at random", async () => {
+    const { pickRoute, routes } = await import("$lib/companion");
+    const ways = routes(start, end, all);
+    expect(pickRoute(start, end, all, () => 0)).toEqual(ways[0]);
+    expect(pickRoute(start, end, all, () => 0.999)).toEqual(ways.at(-1));
+  });
+});

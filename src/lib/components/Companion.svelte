@@ -12,7 +12,7 @@
     jumpArc,
     jumpAt,
     pickPerch,
-    route,
+    pickRoute,
     stepBody,
     surfaceBelow,
     surfaceOf,
@@ -408,7 +408,11 @@
     }
     const all = surfaces();
     const box = all.find((s) => s.home)!;
-    travel(route({ on, x: pos.x }, { on: box, x: homeFeet().x }, all), "home");
+    // A different way home each time, for fun
+    travel(
+      pickRoute({ on, x: pos.x }, { on: box, x: homeFeet().x }, all),
+      "home",
+    );
   }
 
   /** Off the surface it stood on: it falls to the next one. */
@@ -594,7 +598,7 @@
     if (!spot) return planStroll();
     pos = homeFeet();
     on = box;
-    travel(route({ on: box, x: pos.x }, spot, all), "rest");
+    travel(pickRoute({ on: box, x: pos.x }, spot, all), "rest");
   }
 
   function planStroll(): void {

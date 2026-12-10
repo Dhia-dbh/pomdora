@@ -11,9 +11,6 @@ export const PAUSE_MAX_MINUTES = 3;
 /** One pause is earned for every full block of this many minutes. */
 export const MINUTES_PER_PAUSE = 25;
 
-/** The extension buttons appear when this many minutes are left. */
-export const SHOW_EXTEND_BEFORE_END_MINUTES = 2;
-
 /** How short and how long each kind of break can be set, in minutes. */
 export const BREAK_LIMITS = {
   short: { min: 3, max: 30 },

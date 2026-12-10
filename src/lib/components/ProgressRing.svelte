@@ -19,8 +19,12 @@
       const left = Math.max(0, timer.pauseEndsAt - timer.now);
       return `Resumes by itself in ${formatTime(left)}`;
     }
-    if (timer.phase === "focus" && timer.extensionUsed > 0) {
-      return `Includes ${timer.extensionUsed} extra min`;
+    if (timer.inGrace) {
+      const left = Math.ceil((timer.graceEndsAt - timer.now) / 1000);
+      return `A break now isn't extra time (${left} s)`;
+    }
+    if (timer.inOvertime) {
+      return `${timer.extensionUsed} of ${timer.extraBudget} extra min`;
     }
     if (timer.phase === "focus-done") {
       return `You worked ${timer.workedMinutes} min`;

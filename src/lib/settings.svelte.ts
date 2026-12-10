@@ -9,18 +9,14 @@ import type { Flavour } from "./cursor";
 import type { WeekStart } from "./dates";
 import { persisted } from "./persisted.svelte";
 
-/** The minutes one "+" button adds. */
-export const EXTEND_STEPS = [5, 10] as const;
-
 export type Motion = "system" | "reduced" | "full";
 export type Layout = "rail" | "drawer" | "dock";
 
 /** Every option in the settings panel, with its default. */
 export const DEFAULT_SETTINGS = {
   alarmSeconds: 10, // how long the alarm rings; 0 = until it's stopped
-  autoBreak: false, // start the break when focus ends
+  autoBreak: false, // start the break when focus ends (no extra time)
   autoFocus: false, // start the next session when the break ends
-  autoExtend: false, // add 5 extra minutes once, when focus ends
   streakMinimum: 25, // the shortest session that keeps a streak going
   weekStarts: "monday" as WeekStart, // the first day in calendars
   alarmSound: "chime" as AlarmSound,

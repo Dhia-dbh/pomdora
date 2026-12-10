@@ -16,7 +16,7 @@ In the words of the original author: *"I'm a perfectionist. Normal Pomodoro time
 - [x] Focus plans: Classic (25 · 5 · 15) and Deep (50 · 10 · 30) with a long break every 4th session, plus your own
 - [x] Progress ring that fills up as you work, with alarm-clock bells that pop up, freeze when paused and ring at the end
 - [x] Limited pauses (one per 25 minutes, 3 minutes each) that resume by themselves
-- [x] "Just one more step": +5 / +10 minutes from a limited budget, with friendly nudges towards the break
+- [x] "Just one more step": when focus ends, one block of extra time starts by itself (the first 30 s are free), then the alarm calls for the break
 - [x] Breaks that grow with the time you actually worked
 - [x] Adjustable break length with a friendly, research-based hint
 - [x] Every session saved (IndexedDB), with a month and week calendar tinted relative to your own best day

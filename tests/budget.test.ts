@@ -13,11 +13,18 @@ import {
 import { dayKey } from "$lib/dates";
 
 describe("budget rules", () => {
-  test("extra time is half the session, in steps of 5", () => {
-    expect(extensionBudget(25)).toBe(10);
-    expect(extensionBudget(35)).toBe(15);
+  test("a session may take half of the pool, which is as long as a session", () => {
+    expect(extensionBudget(25)).toBe(12);
+    expect(extensionBudget(35)).toBe(17);
     expect(extensionBudget(50)).toBe(25);
     expect(extensionBudget(60)).toBe(30);
+  });
+
+  test("a session gets what's left of the pool, and no more than half", () => {
+    expect(extensionBudget(25, 5)).toBe(12);
+    expect(extensionBudget(25, 18)).toBe(7);
+    expect(extensionBudget(25, 25)).toBe(0);
+    expect(extensionBudget(25, 30)).toBe(0);
   });
 
   test("a session plus extra time never passes 90 minutes", () => {

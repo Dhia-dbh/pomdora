@@ -9,6 +9,7 @@ import {
   breakKindAfter,
   breakLength,
   extensionBudget,
+  extraPool,
   pauseBudget,
   type BreakKind,
 } from "./budget";
@@ -68,6 +69,13 @@ const CHIME_EVERY_MS = 2500;
  */
 const cycle = persisted("pomdora:cycle", { day: "", base: 0, stoppedAt: 0 });
 
+/**
+ * The extra time is one budget for a whole round of the long-break cycle:
+ * the minutes used so far in `round`. A new round (after the long break,
+ * a fresh cycle or a new day) gets the full budget again.
+ */
+const extraSpent = persisted("pomdora:extra-spent", { round: "", minutes: 0 });
+
 /** A heads-up this long before a pause ends by itself. */
 const PAUSE_WARNING_MS = 30 * 1000;
 
@@ -102,6 +110,7 @@ export class Timer {
   #pauseWarned = false; // "the pause ends in 30 s" was said
   #startedAt = 0; // when this focus session started
   #focusEndedAt = 0; // when its focus time (extra time included) ran out
+  #spentBefore = $state(0); // the pool's minutes used before this session
 
   /**
    * Set by a shared study room: decides whether, and when, a user's action
@@ -133,8 +142,36 @@ export class Timer {
     const { day, base } = cycle.current;
     return history.today.sessions - (day === dayKey() ? base : 0);
   }
+  /** This round of the cycle, as a key: day, fresh start, long breaks. */
+  get #round(): string {
+    const { day, base } = cycle.current;
+    const today = dayKey();
+    const rounds = Math.floor(this.#cycleSessions / this.plan.longEvery);
+    return `${today}:${day === today ? base : 0}:${rounds}`;
+  }
+  /** The pool's minutes used in this round, by the sessions saved. */
+  get #extraSpent(): number {
+    const { round, minutes } = extraSpent.current;
+    return round === this.#round ? minutes : 0;
+  }
+  get #betweenSessions(): boolean {
+    return this.phase === "idle" || this.phase === "break-done";
+  }
+  /** The round's extra time, as a health bar: the whole of it... */
+  get extraPool(): number {
+    return extraPool(this.sessionMinutes);
+  }
+  /** ...and what's left of it (this session's extra minutes taken off). */
+  get extraPoolLeft(): number {
+    if (this.#betweenSessions) return this.extraPool - this.#extraSpent;
+    return this.extraPool - this.#spentBefore - this.extensionUsed;
+  }
+  /** The extra time this session may use: at most half the pool. */
   get extraBudget(): number {
-    return extensionBudget(this.sessionMinutes);
+    // A shared room keeps one budget per session, the same for everyone
+    if (this.gate) return extensionBudget(this.sessionMinutes);
+    const spent = this.#betweenSessions ? this.#extraSpent : this.#spentBefore;
+    return extensionBudget(this.sessionMinutes, spent);
   }
   get pauseBudget(): number {
     return pauseBudget(this.sessionMinutes);
@@ -250,6 +287,13 @@ export class Timer {
       pauses: this.pausesUsed,
       outcome,
     };
+    if (record.extraMin > 0) {
+      // Counted before the session is, so it lands in this session's round
+      extraSpent.current = {
+        round: this.#round,
+        minutes: this.#extraSpent + record.extraMin,
+      };
+    }
     history.add(record);
     streak.note(record);
     const firstFinished =
@@ -275,6 +319,7 @@ export class Timer {
       cycle.current = { ...cycle.current, stoppedAt: 0 };
     }
     this.#clearSession();
+    this.#spentBefore = this.#extraSpent;
     this.phase = "focus";
     this.#startedAt = this.#clock();
     this.endTime = this.#startedAt + this.sessionMinutes * MINUTE;
@@ -498,8 +543,10 @@ export class Timer {
         this.#saveSession("full");
       }
     }
-    if (s.phase === "focus" && s.startedAt !== this.#startedAt)
+    if (s.phase === "focus" && s.startedAt !== this.#startedAt) {
       this.#clearSession();
+      this.#spentBefore = this.#extraSpent;
+    }
     this.#startedAt = s.startedAt;
     this.phase = s.phase;
     this.endTime = s.endTime;
@@ -532,7 +579,8 @@ export class Timer {
 
   /**
    * Focus time is up. The planned part: extra time starts (unless the
-   * break starts by itself). The extra part: the alarm calls for the break.
+   * break starts by itself, or the round has no extra time left). The
+   * extra part: the alarm rings and the break starts.
    */
   #focusTimeUp(): void {
     // In a shared room, the room decides: no one's own automatic settings
@@ -545,7 +593,8 @@ export class Timer {
       `Session done! Nice work. Time for a ${this.breakMinutes}-min ${this.breakKind === "long" ? "long break" : "break"}. ☕`,
       "focus-end",
     );
-    if (autoBreak) this.startBreak();
+    // No extra time left in the round: nothing to wait for, the break starts
+    if (autoBreak || (!this.gate && this.extraLeft <= 0)) this.startBreak();
   }
 
   #breakTimeUp(): void {

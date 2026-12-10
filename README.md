@@ -8,7 +8,7 @@
 
 ## Why it exists
 
-In the words of the original author: *"I'm a perfectionist. Normal Pomodoro timers interrupt me exactly when I'm one step away from finishing, and without a timer I never stop polishing. So I built a timer that is flexible, but only a little, and never forever."*
+In the words of the original author: _"I'm a perfectionist. Normal Pomodoro timers interrupt me exactly when I'm one step away from finishing, and without a timer I never stop polishing. So I built a timer that is flexible, but only a little, and never forever."_
 
 ## Features
 
@@ -16,7 +16,7 @@ In the words of the original author: *"I'm a perfectionist. Normal Pomodoro time
 - [x] Focus plans: Classic (25 · 5 · 15) and Deep (50 · 10 · 30) with a long break every 4th session, plus your own
 - [x] Progress ring that fills up as you work, with alarm-clock bells that pop up, freeze when paused and ring at the end
 - [x] Limited pauses (one per 25 minutes, 3 minutes each) that resume by themselves
-- [x] "Just one more step": when focus ends, one block of extra time starts by itself (the first 30 s are free), then the alarm calls for the break
+- [x] "Just one more step": when focus ends, extra time starts by itself (the first 30 s are free), then the break starts
 - [x] Breaks that grow with the time you actually worked
 - [x] Adjustable break length with a friendly, research-based hint
 - [x] Every session saved (IndexedDB), with a month and week calendar tinted relative to your own best day
@@ -36,16 +36,16 @@ In the words of the original author: *"I'm a perfectionist. Normal Pomodoro time
 
 ## The rules
 
-| Session | Extra time | Pauses (3 min each) | Recommended break |
-| ------- | ---------- | ------------------- | ----------------- |
-| 25 min  | 10 min     | 1                   | 5 min             |
-| 35 min  | 15 min     | 1                   | 7 min             |
-| 50 min  | 25 min     | 2                   | 10 min            |
-| 60 min  | 30 min     | 2                   | 12 min            |
-| 75 min  | 15 min     | 3                   | 15 min            |
-| 90 min  | 0 min      | 3                   | 18 min            |
+| Session | Extra time per round | Most per session | Pauses (3 min each) | Recommended break |
+| ------- | -------------------- | ---------------- | ------------------- | ----------------- |
+| 25 min  | 25 min               | 12 min           | 1                   | 5 min             |
+| 35 min  | 35 min               | 17 min           | 1                   | 7 min             |
+| 50 min  | 50 min               | 25 min           | 2                   | 10 min            |
+| 60 min  | 60 min               | 30 min           | 2                   | 12 min            |
+| 75 min  | 75 min               | 15 min           | 3                   | 15 min            |
+| 90 min  | none                 | 0 min            | 3                   | 18 min            |
 
-- **Extra time** is half the session, rounded down to steps of 5, but a session never goes past 90 minutes in total.
+- **Extra time** is a pool, like a health bar, as long as one session. It's shared by a round of the long-break cycle and fills up again after the long break. One session may take at most half of it, so it lasts at least two sessions, and a session never goes past 90 minutes in total.
 - **Pauses**: one per full 25 minutes, each at most 3 minutes.
 - **Break**: one fifth of the minutes actually worked, at least 5. You can adjust it between 3 and 30 minutes.
 
@@ -59,7 +59,7 @@ In the words of the original author: *"I'm a perfectionist. Normal Pomodoro time
 
 ## How it works
 
-- **End-time timer:** instead of counting down second by second, the app stores *when* the session ends and calculates the time left on every tick. It stays accurate when the browser slows down background tabs, and adding time is just `endTime += minutes`.
+- **End-time timer:** instead of counting down second by second, the app stores _when_ the session ends and calculates the time left on every tick. It stays accurate when the browser slows down background tabs, and adding time is just `endTime += minutes`.
 - **State machine:** the app is always in exactly one phase (`idle`, `focus`, `paused`, `focus-done`, `break`, `break-done`), and Svelte components redraw whatever depends on it.
 - **Rules as pure functions** in `src/lib/budget.ts`, separate from the user interface and covered by unit tests.
 - **Small and fast:** Svelte compiles to plain JavaScript, and every sound is generated in the browser, so there are no media files to download. The app is about 75 KB gzipped; the online part loads only when it's used.

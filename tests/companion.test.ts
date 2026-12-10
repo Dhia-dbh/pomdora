@@ -212,6 +212,78 @@ describe("throwing it", () => {
     expect(path.some((b) => b.vx < 0)).toBe(true);
   });
 
+  test("thrown hard, it flies past the side column; a soft drop lands there", async () => {
+    const { stepBody, isThrow } = await import("$lib/companion");
+    const side = { left: 1000, right: 1240, top: 450, gentle: true };
+    const land = (body: import("$lib/companion").Body) => {
+      let b = body;
+      for (let i = 0; i < 900; i++) {
+        const step = stepBody(b, 1 / 60, { ...world, surfaces: [side] });
+        b = step.body;
+        if (step.landed) return step;
+      }
+    };
+    const throwV = { vx: 900, vy: 200 };
+    expect(isThrow(throwV)).toBe(true);
+    expect(isThrow({ vx: 120, vy: 80 })).toBe(false);
+    const thrown = land({
+      x: 1100,
+      y: 420,
+      ...throwV,
+      chute: false,
+      thrown: true,
+    });
+    expect(thrown?.on).toBeNull(); // down to the floor
+    expect(thrown?.body.y).toBe(world.floor);
+    const dropped = land({ x: 1100, y: 420, vx: 0, vy: 0, chute: false });
+    expect(dropped?.on).toBe(side);
+  });
+
+  test("a parachute that just opened doesn't land on the side column", async () => {
+    const { stepBody } = await import("$lib/companion");
+    const side = { left: 900, right: 1240, top: 480, gentle: true };
+    let b: import("$lib/companion").Body = {
+      x: 1100,
+      y: 300,
+      vx: 0,
+      vy: 1500,
+      chute: true,
+      thrown: true,
+    };
+    for (let i = 0; i < 600; i++) {
+      const step = stepBody(b, 1 / 60, { ...world, surfaces: [side] });
+      b = step.body;
+      if (step.landed) {
+        expect(step.on).toBeNull();
+        break;
+      }
+    }
+    expect(b.y).toBe(world.floor);
+  });
+
+  test("a throw under the parachute may still land on the side column", async () => {
+    const { stepBody } = await import("$lib/companion");
+    const side = { left: 900, right: 1240, top: 500, gentle: true };
+    let b: import("$lib/companion").Body = {
+      x: 1100,
+      y: 100,
+      vx: 500,
+      vy: 0,
+      chute: false,
+      thrown: true,
+    };
+    let on = null;
+    for (let i = 0; i < 1200; i++) {
+      const step = stepBody(b, 1 / 60, { ...world, surfaces: [side] });
+      b = step.body;
+      if (step.landed) {
+        on = step.on;
+        break;
+      }
+    }
+    expect(on).toBe(side);
+  });
+
   test("it lands on a card from above, and passes through it going up", async () => {
     const { stepBody } = await import("$lib/companion");
     const card = { left: 500, right: 700, top: 400 };

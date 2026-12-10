@@ -20,14 +20,24 @@ export const BREAK_LIMITS = {
 export type BreakKind = keyof typeof BREAK_LIMITS;
 
 /**
- * Extra time for one session: half the session, rounded down to
- * steps of 5, but the total may never pass MAX_SESSION_TOTAL.
- *   25 -> 10   35 -> 15   50 -> 25   60 -> 30   75 -> 15   90 -> 0
+ * The extra time of a whole round of the long-break cycle, like a health
+ * bar: as long as one session. It fills up again after the long break.
  */
-export function extensionBudget(sessionMinutes: number): number {
-  const half = Math.floor(sessionMinutes / 2 / 5) * 5;
+export function extraPool(sessionMinutes: number): number {
+  return sessionMinutes;
+}
+
+/**
+ * Extra time for one session, when `spent` minutes of the pool are used:
+ * at most half the pool (so it lasts at least two sessions), no more than
+ * is left, and the total may never pass MAX_SESSION_TOTAL.
+ *   25 -> 12   35 -> 17   50 -> 25   60 -> 30   75 -> 15   90 -> 0
+ */
+export function extensionBudget(sessionMinutes: number, spent = 0): number {
+  const half = Math.floor(extraPool(sessionMinutes) / 2);
+  const left = extraPool(sessionMinutes) - spent;
   const roomLeft = MAX_SESSION_TOTAL - sessionMinutes;
-  return Math.max(0, Math.min(half, roomLeft));
+  return Math.max(0, Math.min(half, left, roomLeft));
 }
 
 /** One pause per full 25 minutes: 25 -> 1, 50 -> 2, 75 -> 3. */

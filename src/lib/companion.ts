@@ -154,6 +154,7 @@ export interface Surface {
   /** A round top (the clock): the circle it stands on. */
   round?: { x: number; y: number; r: number };
   home?: boolean; // its box: landing here puts it back in
+  gentle?: boolean; // the side column: only a soft drop or a parachute lands
 }
 
 /** Its feet stay this far from the ends of a surface. */
@@ -437,6 +438,7 @@ export interface Body {
   vx: number; // px per second
   vy: number; // px per second, down is positive
   chute: boolean;
+  thrown?: boolean; // let go at speed (not a soft drop)
 }
 
 export const PHYSICS = {
@@ -448,7 +450,13 @@ export const PHYSICS = {
   chuteDrag: 4, // how quickly the parachute slows it down
   floorBounce: 0.3, // a hard landing without parachute bounces a bit
   maxSpeed: 2600, // no faster than this (a hard flick)
+  softDrop: 400, // let go slower than this: a soft drop, not a throw
 };
+
+/** Let go at this speed: thrown, or just a soft drop? */
+export function isThrow(v: { vx: number; vy: number }): boolean {
+  return Math.hypot(v.vx, v.vy) >= PHYSICS.softDrop;
+}
 
 /** The screen: where the feet can go, and what they can land on. */
 export interface World {
@@ -502,6 +510,10 @@ export function stepBody(
   if (vy > 0) {
     for (const s of surfaces) {
       if (!isOver(s, x)) continue;
+      // Thrown hard, it flies past the side column: only a soft drop, or
+      // a parachute that has slowed it down, lands there
+      const floating = chute && vy <= PHYSICS.chuteSpeed * 2;
+      if (s.gentle && b.thrown && !floating) continue;
       const top = surfaceY(s, x);
       const wasAbove = b.y <= surfaceY(s, b.x) + CATCH_BELOW;
       if (wasAbove && y >= top && top < floor) {
@@ -521,7 +533,8 @@ export function stepBody(
       chute = false;
     }
   }
-  return { body: { x, y, vx, vy, chute }, landed, on: landed ? on : null };
+  const next = { ...b, x, y, vx, vy, chute };
+  return { body: next, landed, on: landed ? on : null };
 }
 
 /** The jetpack flies this far above the box, then straight down into it. */

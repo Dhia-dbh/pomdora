@@ -218,7 +218,10 @@
       <div class="min-[900px]:hidden"><InfoStrip /></div>
     </section>
 
-    <aside class="hidden content-center gap-3 min-[900px]:grid">
+    <aside
+      class="hidden content-center gap-3 min-[900px]:grid"
+      data-perch-gentle
+    >
       <WeekStrip />
       <BudgetCard />
       <PlanCard />

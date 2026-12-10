@@ -8,6 +8,7 @@
     SAYINGS,
     approach,
     homeMood,
+    isThrow,
     jetToward,
     jumpArc,
     jumpAt,
@@ -237,6 +238,11 @@
   const playful = $derived(
     settings.current.companion && timer.phase !== "focus",
   );
+  // It only goes for the cursor between sessions: pauses, breaks and the
+  // moment a session ends are yours
+  const hungry = $derived(
+    playful && (timer.phase === "idle" || timer.phase === "break-done"),
+  );
   const sprite = $derived({
     box: settings.current.companionBox,
     hat: settings.current.companionHat,
@@ -313,7 +319,8 @@
         continue;
       }
       const round = el.getAttribute("data-perch") === "round";
-      spots.push({ ...surfaceOf(rect, round), el });
+      const gentle = !!el.closest("[data-perch-gentle]");
+      spots.push({ ...surfaceOf(rect, round), el, gentle });
     }
     return [...spots, lid(), floor()];
   }
@@ -326,7 +333,7 @@
     const rect = spot.el.getBoundingClientRect();
     if (rect.width === 0) return null;
     const round = spot.el.getAttribute("data-perch") === "round";
-    return { ...surfaceOf(rect, round), el: spot.el };
+    return { ...surfaceOf(rect, round), el: spot.el, gentle: spot.gentle };
   }
 
   /** Its surface may move: it stays on it, or falls if it's gone. */
@@ -612,6 +619,7 @@
 
   /** The cursor came near while it was resting. */
   function noticed(now: number): void {
+    if (!hungry) return;
     if (cursor.bitten) {
       if (mode === "home") oneShot = "lick";
       say(SAYINGS.lick);
@@ -670,7 +678,7 @@
           goHome(SAYINGS.safe);
         } else if (Math.hypot(pointer.x - me.x, pointer.y - me.y) < CATCH) {
           bite();
-        } else if (now - chaseStart > GIVE_UP_MS || !playful) {
+        } else if (now - chaseStart > GIVE_UP_MS || !hungry) {
           goHome(SAYINGS.tooFast);
         } else if (now - chaseStart > WIND_UP_MS) {
           const feet = { x: pointer.x, y: pointer.y + 7 * SCALE };
@@ -845,7 +853,14 @@
       event.type === "pointercancel"
         ? { vx: 0, vy: 0 }
         : throwSpeed(done.samples, performance.now());
-    body = { x: pos.x, y: pos.y, vx, vy, chute: false };
+    body = {
+      x: pos.x,
+      y: pos.y,
+      vx,
+      vy,
+      chute: false,
+      thrown: isThrow({ vx, vy }),
+    };
     usedChute = false;
     mode = "fly";
     run();
@@ -894,6 +909,7 @@
     } else if (
       settings.current.companion &&
       timer.phase === "focus" &&
+      !timer.inOvertime && // the chime called you back: no bite for that
       hiddenAt &&
       Date.now() - hiddenAt > 10_000
     ) {

@@ -95,9 +95,9 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 
 **Stopping the alarm**
 
-- **When planned focus ends,** it chimes once and the extra time (the whole budget, once per session) starts counting. A break started in the first 30 s counts as focus, not as extra time. In those 30 s, a **Need more time** button takes the extra time straight away.
+- **When planned focus ends,** it chimes once and the extra time starts counting. The extra time is a pool, shown as a health bar, as long as one session (25 min for Classic). It's shared by a whole round of the long-break cycle: what one session uses, the next ones don't get. One session may take at most half of the pool, so it lasts at least two sessions, and a session plus its extra time still never passes 90 min. The pool fills up again after the long break (or a fresh cycle, or a new day). In a shared room, for now, each session gets half the session as extra time. A break started in the first 30 s counts as focus, not as extra time. In those 30 s, a **Need more time** button takes the extra time straight away.
 - A break can start at any point during extra time; the extra minutes worked count, and the break grows with them.
-- **When the extra time ends,** the alarm rings in full to call for the break. Time spent after that isn't counted as focus.
+- **When the extra time ends,** the alarm rings in full and the break starts. If the round has no extra time left, the break starts as soon as focus ends.
 - While it rings, a bar shows **Stop**.
 - How it stops depends on the settings (§12).
 
@@ -132,8 +132,8 @@ All sounds are generated in the browser with the Web Audio API: no files to down
 
 - The tomato in Pandora's box, as described in `STACK.md`. It gets more depth after v1.
 - **It bites the cursor** in two situations:
-  - **You come back to the tab while the timer is running.** It pops out and chomps: "Caught you! 😄"
-  - **The cursor comes too close.** The companion gives a goofy chase, hopping after the cursor. The **Start button is the safe zone**: if the cursor reaches it, the companion stops, cheers and goes home. If it catches the cursor first, it bites.
+  - **You come back to the tab during planned focus.** It pops out and chomps: "Caught you! 😄" Not during extra time: the chime called you back.
+  - **The cursor comes too close, between sessions** (before the first one, or after a break ends). Pauses, breaks and the end of a session are yours: no chase there. The companion gives a goofy chase, hopping after the cursor. The **Start button is the safe zone**: if the cursor reaches it, the companion stops, cheers and goes home. If it catches the cursor first, it bites.
 - It bites only a whole cursor. When the cursor is already bitten, it licks its lips instead.
 - **Healing:** the cursor goes through 4 stages, from bitten to whole. It moves one stage at each quarter of the next focus session, and is whole when the session finishes. Resetting the session keeps the current stage.
 - **Flavours:** each cursor flavour (§8) gets its own reaction, such as loves chocolate or makes a face at mint.

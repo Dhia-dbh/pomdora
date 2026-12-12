@@ -411,7 +411,7 @@ export class Timer {
     if (settings.current.autoFocus && !this.gate) this.startFocus();
   }
 
-  // ===== The tick: runs 4 times per second =====
+  // ===== Every 250 ms: check the clock against endTime =====
   tick(): void {
     const now = this.#clock();
     if (this.ringing && now >= this.#ringUntil) {

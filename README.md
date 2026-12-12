@@ -4,7 +4,7 @@
 
 ## Features
 
-- [x] Countdown timer that stays accurate even in background tabs
+- [x] A clock that keeps time from the end moment, so a hidden tab never drifts
 - [x] Focus plans: Classic (25 · 5 · 15) and Deep (50 · 10 · 30) with a long break every 4th session, plus your own
 - [x] Pause as often and as long as you need: the clock waits, and shows how long you've been away
 - [x] Progress ring with alarm-clock bells that pop up, freeze over when paused and ring at the end

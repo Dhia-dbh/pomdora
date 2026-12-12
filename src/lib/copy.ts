@@ -21,7 +21,7 @@ export const BUTTON_LABELS: Record<Exclude<Phase, "focus-done">, string> = {
   focus: "Pause",
   paused: "Resume",
   break: "Skip break",
-  "break-done": "Start next session",
+  "break-done": "Focus again",
 };
 
 /** Said when a focus session ends. */

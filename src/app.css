@@ -2,7 +2,7 @@
 
 /* ===== Colours, switched by data-theme on <html> =====
    Every theme fills the same roles: coral = focus, mint = break,
-   amber = extra time, ice blue = paused or frozen, and a shade between
+   gold = coins, ice blue = paused or frozen, and a shade between
    red and purple for weekends (never the focus coral). All text pairs meet
    WCAG AA (4.5:1 for text, 3:1 for the role colours on surfaces).
    Any element can carry data-theme, which is how the picker previews. */
@@ -17,7 +17,7 @@
   --line: #34314f;
   --focus: #ff8a5b;
   --break: #7dd3a8;
-  --extra: #ffd166;
+  --gold: #ffd166;
   --ice: #8ecae6;
   --weekend: #ff7a93;
   --on-color: #17162a;
@@ -34,7 +34,7 @@
   --line: #e1ddee;
   --focus: #c2441c;
   --break: #1c7650;
-  --extra: #8f5f00;
+  --gold: #8f5f00;
   --ice: #25699a;
   --weekend: #b8183f;
   --on-color: #ffffff;
@@ -51,7 +51,7 @@
   --line: #2a3a31;
   --focus: #ff8661;
   --break: #8fe0b0;
-  --extra: #ffcc66;
+  --gold: #ffcc66;
   --ice: #8fd3ef;
   --weekend: #ff7d9c;
   --on-color: #121a16;
@@ -68,7 +68,7 @@
   --line: #3d2c22;
   --focus: #ec7a42;
   --break: #a8c983;
-  --extra: #e8bb52;
+  --gold: #e8bb52;
   --ice: #86cbbf;
   --weekend: #ff7480;
   --on-color: #1c1410;
@@ -85,7 +85,7 @@
   --line: #2e2250;
   --focus: #ff6b6b;
   --break: #4ef0a8;
-  --extra: #ffd23f;
+  --gold: #ffd23f;
   --ice: #6ad7ff;
   --weekend: #d98cff;
   --on-color: #120b24;
@@ -102,7 +102,7 @@
   --line: #efdcd5;
   --focus: #bb3f19;
   --break: #1a7550;
-  --extra: #8f5e00;
+  --gold: #8f5e00;
   --ice: #226a98;
   --weekend: #a8204f;
   --on-color: #ffffff;
@@ -119,7 +119,7 @@
   --line: #1d3a47;
   --focus: #ff8a6a;
   --break: #6fe0c0;
-  --extra: #ffd27a;
+  --gold: #ffd27a;
   --ice: #9ad8ff;
   --weekend: #ee8ee0;
   --on-color: #0b1a24;
@@ -136,11 +136,11 @@
   --color-line: var(--line);
   --color-focus: var(--focus);
   --color-break: var(--break);
-  --color-extra: var(--extra);
+  --color-gold: var(--gold);
   --color-ice: var(--ice);
   --color-weekend: var(--weekend);
   --color-on-color: var(--on-color);
-  /* The current colour: coral, mint during breaks, amber in extra time */
+  /* The current colour: coral while focusing, mint during breaks */
   --color-accent: var(--accent);
   --font-sans: "Manrope", "Segoe UI", system-ui, sans-serif;
 }
@@ -176,18 +176,23 @@
     color: var(--fg);
     line-height: 1.55;
     transition:
-      background-color 0.3s ease,
-      color 0.3s ease;
+      background-color 0.3s,
+      color 0.3s; /* themes fade, not snap */
   }
 
+  /* A keycap, drawn like a pixel-art tile: square corners, hard shadow */
   kbd {
-    padding: 0.1rem 0.4rem;
-    border: 1px solid var(--line);
-    border-bottom-width: 2px; /* looks like a key */
-    border-radius: 6px;
-    font: inherit;
-    font-weight: 600;
+    display: inline-block;
+    padding: 0 0.45em;
+    border: 2px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 0 2px 0 var(--line);
     color: var(--fg);
+    font: inherit;
+    font-size: 0.9em;
+    font-weight: 800;
+    line-height: 1.4;
   }
 }
 

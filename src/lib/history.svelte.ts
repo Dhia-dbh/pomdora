@@ -13,8 +13,7 @@ export interface SessionRecord {
   start: number;
   end: number;
   plannedMin: number; // the session length that was chosen
-  workedMin: number; // the time actually worked, extra time included
-  extraMin: number;
+  workedMin: number; // the time actually worked
   pauses: number;
   outcome: Outcome;
 }
@@ -23,7 +22,6 @@ export interface SessionRecord {
 export interface DayTotals {
   sessions: number; // finished sessions (not abandoned ones)
   focusMinutes: number;
-  extraMinutes: number;
   pauses: number;
 }
 
@@ -32,13 +30,11 @@ export function totals(records: readonly SessionRecord[]): DayTotals {
   const sum: DayTotals = {
     sessions: 0,
     focusMinutes: 0,
-    extraMinutes: 0,
     pauses: 0,
   };
   for (const r of records) {
     if (r.outcome !== "abandoned") sum.sessions++;
     sum.focusMinutes += r.workedMin;
-    sum.extraMinutes += r.extraMin;
     sum.pauses += r.pauses;
   }
   return sum;

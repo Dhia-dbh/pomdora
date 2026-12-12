@@ -3,7 +3,7 @@
   import { float } from "$lib/motion/water";
 
   type Props = HTMLButtonAttributes & {
-    variant?: "primary" | "quiet" | "extra";
+    variant?: "primary" | "quiet" | "gold";
     size?: "md" | "sm";
   };
 
@@ -13,7 +13,7 @@
     primary: "bg-accent text-on-color",
     quiet:
       "border-[1.5px] border-line text-muted hover:border-muted hover:text-fg",
-    extra: "border-[1.5px] border-extra text-extra enabled:hover:bg-extra/14",
+    gold: "border-[1.5px] border-gold text-gold enabled:hover:bg-gold/14",
   };
   const sizes = {
     md: "min-h-12 px-[1.6rem]",

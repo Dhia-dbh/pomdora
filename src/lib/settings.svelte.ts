@@ -15,7 +15,7 @@ export type Layout = "rail" | "drawer" | "dock";
 /** Every option in the settings panel, with its default. */
 export const DEFAULT_SETTINGS = {
   alarmSeconds: 10, // how long the alarm rings; 0 = until it's stopped
-  autoBreak: false, // start the break when focus ends (no extra time)
+  autoBreak: false, // start the break when focus ends
   autoFocus: false, // start the next session when the break ends
   streakMinimum: 25, // the shortest session that keeps a streak going
   weekStarts: "monday" as WeekStart, // the first day in calendars
@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
   ambientVolume: 0.5,
   ambientInBreaks: false, // keep the background sound playing in breaks
   // Desktop notifications, one switch each (see DESKTOP_NOTICES)
-  notify: { "focus-end": true, "break-end": true, "pause-ending": true },
+  notify: { "focus-end": true, "break-end": true },
   notifyOffered: false, // the "only these notifications" card was answered
   motion: "system" as Motion,
   layout: "rail" as Layout, // where the sidebar lives

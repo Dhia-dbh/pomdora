@@ -12,7 +12,7 @@
   <!-- The companion's chase stops here: it's the safe zone -->
   <Button
     data-safe-zone
-    disabled={timer.primaryDisabled || !room.canControl}
+    disabled={!room.canControl}
     title={room.canControl
       ? undefined
       : "Only the host controls this room's timer"}
@@ -24,10 +24,10 @@
   {#if timer.isRunning}
     <StopButton />
   {/if}
-  <!-- The "Good enough pass": finish early, in the last 20 % -->
+  <!-- The finish-early pass: wrap up in the last 20 % -->
   {#if timer.canFinishEarly && !room.shared}
     <Button
-      variant="extra"
+      variant="gold"
       disabled={wallet.balance < PRICES.pass}
       title={wallet.balance < PRICES.pass
         ? `Needs ${PRICES.pass} coins`
@@ -35,7 +35,7 @@
       onclick={() => timer.finishEarly()}
     >
       <span class="flex items-center gap-1.5">
-        Good enough! · {PRICES.pass}
+        Finish early · {PRICES.pass}
         <Coin size={16} />
       </span>
     </Button>

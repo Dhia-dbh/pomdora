@@ -1,26 +1,34 @@
 <!doctype html>
 <html lang="en" data-theme="night">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pomdora | A focus timer for perfectionists</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Pomdora: a pomodoro timer with a pixel-art tomato companion."
+    />
+    <title>Pomdora | Pomodoro timer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap"
       rel="stylesheet"
     />
+    <!-- Runs before the first paint: the saved theme (or the system's
+         light mode) is in place before anything shows, so no flash -->
     <script>
-      // Apply the saved theme BEFORE the page is drawn, so it never flashes
-      try {
-        // v1 saved "dark" or "light"; those are now Night and Day
-        const legacy = { dark: "night", light: "day" };
-        const saved = localStorage.getItem("pomdora:theme");
-        if (saved)
-          document.documentElement.dataset.theme = legacy[saved] || saved;
+      (() => {
+        const root = document.documentElement;
+        let saved = null;
+        try {
+          saved = localStorage.getItem("pomdora:theme");
+        } catch {
+          // storage blocked: fall through to the system's preference
+        }
+        if (saved) root.dataset.theme = saved;
         else if (matchMedia("(prefers-color-scheme: light)").matches)
-          document.documentElement.dataset.theme = "day";
-      } catch (e) {}
+          root.dataset.theme = "day";
+      })();
     </script>
   </head>
   <body>

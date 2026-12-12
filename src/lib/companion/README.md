@@ -17,7 +17,7 @@ the script again overwrites hand edits, so stop using it once you take over.
 | `sit`     | focus: sitting on the lid                               |
 | `cheer`   | a session ends, or the cursor reached the Start button  |
 | `nap`     | a break                                                 |
-| `nervous` | extra time is running low                               |
+| `nervous` | drawn, but not used by the timer for now                |
 | `lick`    | the cursor comes close while it's already bitten        |
 | `hop`     | chasing the cursor                                      |
 | `chomp`   | the bite                                                |

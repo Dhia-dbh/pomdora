@@ -1,7 +1,7 @@
 {
   "name": "pomdora",
   "version": "1.0.0",
-  "description": "Pomdora: a focus timer for perfectionists. Based on good-enough by ShirazMK.",
+  "description": "Pomdora: a pomodoro timer with a pixel-art tomato companion.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

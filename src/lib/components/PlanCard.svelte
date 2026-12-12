@@ -57,16 +57,8 @@
   </div>
 
   <!-- The chips already say the minutes: only what they don't -->
-  <p
-    class="mt-2.5 flex flex-wrap gap-x-1.5 text-[0.85rem] leading-snug text-muted"
-  >
-    <span>Long break every {ordinal(current.longEvery)}</span>
-    <span aria-hidden="true">·</span>
-    <span>
-      {timer.extraBudget === 0 ? "no extra" : `+${timer.extraBudget} min`}
-    </span>
-    <span aria-hidden="true">·</span>
-    <span>{timer.pauseBudget} pause{timer.pauseBudget === 1 ? "" : "s"}</span>
+  <p class="mt-2.5 text-[0.85rem] leading-snug text-muted">
+    Long break after every {ordinal(current.longEvery)} session
   </p>
   <div class="mt-2 flex gap-4">
     <button

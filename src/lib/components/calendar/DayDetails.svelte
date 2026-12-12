@@ -34,7 +34,6 @@
       rows={[
         ["Focus time", formatMinutes(sum.focusMinutes)],
         ["Sessions", sum.sessions],
-        ["Extra time", `${sum.extraMinutes} min`],
         ["Pauses", sum.pauses],
       ]}
     />
@@ -45,9 +44,7 @@
             {formatClock(r.start)} – {formatClock(r.end)}
           </span>
           <span class="text-muted">
-            · {r.workedMin} min of a {r.plannedMin}-min plan{r.extraMin
-              ? ` · +${r.extraMin} extra`
-              : ""}{r.pauses
+            · {r.workedMin} min of a {r.plannedMin}-min plan{r.pauses
               ? ` · ${r.pauses} pause${r.pauses > 1 ? "s" : ""}`
               : ""}{OUTCOMES[r.outcome]}
           </span>

@@ -5,18 +5,12 @@ import { describe, expect, test } from "vitest";
 import { approach, homeMood } from "$lib/companion";
 
 test("its mood follows the timer", () => {
-  expect(homeMood("idle", 0, 10)).toBe("idle");
-  expect(homeMood("focus", 0, 10)).toBe("sit");
-  expect(homeMood("paused", 0, 10)).toBe("sit");
-  expect(homeMood("focus-done", 0, 10)).toBe("cheer");
-  expect(homeMood("break", 0, 10)).toBe("nap");
-  expect(homeMood("break-done", 0, 10)).toBe("idle");
-});
-
-test("it gets nervous when the extra time is nearly used up", () => {
-  expect(homeMood("focus", 5, 5)).toBe("nervous");
-  expect(homeMood("focus", 5, 10)).toBe("sit");
-  expect(homeMood("focus", 0, 0)).toBe("sit"); // no extra time taken (90 min)
+  expect(homeMood("idle")).toBe("idle");
+  expect(homeMood("focus")).toBe("sit");
+  expect(homeMood("paused")).toBe("sit");
+  expect(homeMood("focus-done")).toBe("cheer");
+  expect(homeMood("break")).toBe("nap");
+  expect(homeMood("break-done")).toBe("idle");
 });
 
 test("it moves towards a point at a limited speed, without overshooting", () => {

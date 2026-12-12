@@ -31,20 +31,13 @@
   );
   const frozen = $derived(timer.phase === "paused");
 
-  // Moments worth a little animation: a pause ending, extra time added
+  // A moment worth a little animation: the ice shatters on resume
   let shatters = $state(0);
-  let snoozes = $state(0);
   let lastPhase = timer.phase;
-  let lastOvertime = timer.inOvertime;
   $effect(() => {
     const phase = timer.phase;
     if (lastPhase === "paused" && phase === "focus") untrack(() => shatters++);
     lastPhase = phase;
-  });
-  $effect(() => {
-    const overtime = timer.inOvertime;
-    if (overtime && !lastOvertime) untrack(() => snoozes++);
-    lastOvertime = overtime;
   });
 </script>
 
@@ -74,74 +67,70 @@
       timer.phase === "focus" && "ticking",
     ]}
   >
-    {#key snoozes}
-      <g class={snoozes > 0 ? "snooze" : ""}>
-        <!-- The hammer, between the bells -->
-        <g class="hammer">
+    <!-- The hammer, between the bells -->
+    <g class="hammer">
+      <line
+        x1="100"
+        y1="8"
+        x2="100"
+        y2="-2"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+      />
+      <circle cx="100" cy="-4.5" r="3.6" fill="currentColor" />
+    </g>
+
+    {#each BELLS as bell, i (i)}
+      <g transform="translate({bell.x} {bell.y}) rotate({bell.turn})">
+        <g class="bell">
           <line
-            x1="100"
-            y1="8"
-            x2="100"
-            y2="-2"
+            x1="0"
+            y1="5"
+            x2="0"
+            y2="11"
             stroke="currentColor"
-            stroke-width="2.6"
+            stroke-width="3"
             stroke-linecap="round"
           />
-          <circle cx="100" cy="-4.5" r="3.6" fill="currentColor" />
-        </g>
-
-        {#each BELLS as bell, i (i)}
-          <g transform="translate({bell.x} {bell.y}) rotate({bell.turn})">
-            <g class="bell">
-              <line
-                x1="0"
-                y1="5"
-                x2="0"
-                y2="11"
-                stroke="currentColor"
-                stroke-width="3"
-                stroke-linecap="round"
-              />
-              <path
-                d="M-14 5C-14-6-7.5-12.5 0-12.5S14-6 14 5Z"
-                fill="currentColor"
-              />
-              <path
-                d="M-16.5 5.5H16.5"
-                stroke="currentColor"
-                stroke-width="3.2"
-                stroke-linecap="round"
-              />
-              <circle cx="0" cy="-14.5" r="2.6" fill="currentColor" />
-              <!-- A highlight, so the dome reads as metal -->
-              <path
-                d="M-8.5 0C-8.5-5-5.5-8.5-2-9.5"
-                stroke="white"
-                stroke-opacity="0.45"
-                stroke-width="2"
-                stroke-linecap="round"
-                fill="none"
-              />
-              <!-- Frost: it creeps over the bell while paused -->
-              <g class={["frost", frozen && "on"]}>
-                <path
-                  d="M-14 5C-14-6-7.5-12.5 0-12.5S14-6 14 5Z"
-                  fill="white"
-                  fill-opacity="0.35"
-                />
-                <path
-                  d="M0-9V2M-4.8-6.2 4.8-.8M-4.8-.8 4.8-6.2M-10 2-7-1M10 2 7-1"
-                  pathLength="1"
-                  stroke="white"
-                  stroke-width="1.3"
-                  stroke-linecap="round"
-                />
-              </g>
-            </g>
+          <path
+            d="M-14 5C-14-6-7.5-12.5 0-12.5S14-6 14 5Z"
+            fill="currentColor"
+          />
+          <path
+            d="M-16.5 5.5H16.5"
+            stroke="currentColor"
+            stroke-width="3.2"
+            stroke-linecap="round"
+          />
+          <circle cx="0" cy="-14.5" r="2.6" fill="currentColor" />
+          <!-- A highlight, so the dome reads as metal -->
+          <path
+            d="M-8.5 0C-8.5-5-5.5-8.5-2-9.5"
+            stroke="white"
+            stroke-opacity="0.45"
+            stroke-width="2"
+            stroke-linecap="round"
+            fill="none"
+          />
+          <!-- Frost: it creeps over the bell while paused -->
+          <g class={["frost", frozen && "on"]}>
+            <path
+              d="M-14 5C-14-6-7.5-12.5 0-12.5S14-6 14 5Z"
+              fill="white"
+              fill-opacity="0.35"
+            />
+            <path
+              d="M0-9V2M-4.8-6.2 4.8-.8M-4.8-.8 4.8-6.2M-10 2-7-1M10 2 7-1"
+              pathLength="1"
+              stroke="white"
+              stroke-width="1.3"
+              stroke-linecap="round"
+            />
           </g>
-        {/each}
+        </g>
       </g>
-    {/key}
+    {/each}
   </g>
 
   {#key shatters}
@@ -197,11 +186,6 @@
   .ringing .hammer {
     animation: rattle 0.11s linear infinite alternate;
   }
-  .snooze {
-    transform-box: view-box;
-    transform-origin: 100px 100px;
-    animation: snooze 0.6s cubic-bezier(0.34, 1.6, 0.5, 1);
-  }
 
   .frost {
     opacity: 0;
@@ -254,15 +238,6 @@
     }
     to {
       rotate: 24deg;
-    }
-  }
-  @keyframes snooze {
-    30% {
-      translate: 0 -7px;
-      color: var(--extra);
-    }
-    to {
-      translate: 0 0;
     }
   }
   @keyframes ripple {

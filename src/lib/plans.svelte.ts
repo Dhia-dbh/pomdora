@@ -2,7 +2,6 @@
 // plans.svelte.ts: focus plans (focus length, breaks, long-break rhythm).
 // Two are built in; users can add their own.
 // ==========================================================
-import { breakLength } from "./budget";
 import { persisted } from "./persisted.svelte";
 
 export interface Plan {
@@ -45,7 +44,7 @@ export const NAME_MAX = 24;
 
 /** A sensible new plan for a focus length: a fifth of it as a break. */
 export function draftPlan(focus = 30): Omit<Plan, "id"> {
-  const shortBreak = Math.max(5, breakLength(1, 5, focus));
+  const shortBreak = Math.max(5, Math.round(focus / 5));
   return {
     name: `${focus} min`,
     focus,

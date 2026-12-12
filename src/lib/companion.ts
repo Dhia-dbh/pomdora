@@ -5,18 +5,12 @@ import type { Flavour } from "./cursor";
 import type { Phase } from "./timer.svelte";
 
 /** The animation it plays at home, from the timer's state. */
-export function homeMood(
-  phase: Phase,
-  extensionUsed: number,
-  extraLeft: number,
-): "idle" | "sit" | "cheer" | "nap" | "nervous" {
+export function homeMood(phase: Phase): "idle" | "sit" | "cheer" | "nap" {
   switch (phase) {
     case "idle":
     case "break-done":
       return "idle"; // peeking out of the box
     case "focus":
-      // It gets nervous when the extra time is nearly used up
-      return extensionUsed > 0 && extraLeft <= 5 ? "nervous" : "sit";
     case "paused":
       return "sit";
     case "focus-done":

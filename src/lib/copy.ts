@@ -1,18 +1,18 @@
 // ==========================================================
 // copy.ts: the words the app shows, kept in one place.
 // ==========================================================
-import { compareBreak, type BreakKind } from "./budget";
 import { formatMinutes } from "./format";
 import type { DayTotals } from "./history.svelte";
-import type { Phase } from "./timer.svelte";
+import type { BreakKind, Phase } from "./timer.svelte";
 
+/** The heading above the clock, per phase. */
 export const PHASE_LABELS: Record<Phase, string> = {
-  idle: "Ready when you are",
+  idle: "Ready",
   focus: "Focus",
-  paused: "Paused",
-  "focus-done": "Session done",
+  paused: "On hold",
+  "focus-done": "Time's up",
   break: "Break",
-  "break-done": "Break's over",
+  "break-done": "Back to it?",
 };
 
 /** The big button's label ("focus-done" shows the break length instead). */
@@ -24,50 +24,23 @@ export const BUTTON_LABELS: Record<Exclude<Phase, "focus-done">, string> = {
   "break-done": "Start next session",
 };
 
+/** Said when a focus session ends. */
 export const END_MESSAGES = [
-  "Good enough. Ship it.",
-  "That pixel can wait. Drink some water.",
-  "Done is better than perfect. Break time.",
-  "Step away from the keyboard. Slowly.",
-  "You showed up and did the work. That counts. 🌱",
+  "One more tomato in the basket. 🍅",
+  "Session complete. Your brain says thanks.",
+  "Nice run! Stretch those legs.",
+  "That's a wrap. Go refill your water.",
+  "Level cleared. Rest before the next one. 🌱",
 ];
-
-/** "Need more time?" was pressed: a friendly nudge towards the break. */
-export const EXTRA_MESSAGES = [
-  "Okay, finish that thought. ✍️",
-  "Last stretch. You've got this.",
-  "One more step, then rest: you've earned it. 🌿",
-];
-
-export const NO_BUDGET_MESSAGE =
-  "You gave it your all. It's good enough. Break time. ☕";
 
 export const BREAK_MESSAGES: Record<BreakKind, string> = {
   short: "Stand up, stretch, look out of a window.",
   long: "Long break. You've earned it: go do something you enjoy. 🌿",
 };
 
-/** The heading above the timer. */
 export function phaseLabel(phase: Phase, breakKind: BreakKind): string {
-  return phase === "break" && breakKind === "long"
-    ? "Long break"
-    : PHASE_LABELS[phase];
-}
-
-/** A one-line hint under the break picker. */
-export function breakHint(
-  chosen: number,
-  recommended: number,
-  worked: number,
-): string {
-  switch (compareBreak(chosen, recommended)) {
-    case "shorter":
-      return `That's okay. After ${worked} min, about ${recommended} min helps you recover best.`;
-    case "longer":
-      return "A longer break can help after hard work. 😉";
-    case "recommended":
-      return `About 1 min of rest for every 5 you worked. 💡`;
-  }
+  if (phase === "break" && breakKind === "long") return "Long break";
+  return PHASE_LABELS[phase];
 }
 
 const CHEERS = ["Nice!", "Well done!", "Lovely work!", "Every minute counts!"];

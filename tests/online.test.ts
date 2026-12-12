@@ -35,7 +35,6 @@ function session(n = 0, over: Record<string, unknown> = {}) {
     ended_at: new Date(start + 25 * 60_000).toISOString(),
     planned_min: 25,
     worked_min: 25,
-    extra_min: 0,
     pauses: 0,
     outcome: "full",
     ...over,
@@ -89,6 +88,16 @@ describe.skipIf(!process.env.ONLINE_TESTS)("server", () => {
     for (const bad of [tooLong, future, tooQuick]) {
       expect((await sb.from("sessions").insert(bad)).error).not.toBeNull();
     }
+  });
+
+  test("pauses have no limit, in number or in length", async () => {
+    const sb = await newUser();
+    const s = session(0, { pauses: 12 });
+    const paused = {
+      ...s,
+      ended_at: new Date(Date.parse(s.started_at) + 5 * HOUR).toISOString(),
+    };
+    expect((await sb.from("sessions").insert(paused)).error).toBeNull();
   });
 
   test("at most 16 hours of focus in one day", async () => {

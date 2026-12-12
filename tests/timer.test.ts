@@ -10,7 +10,7 @@ import { plans } from "$lib/plans.svelte";
 import { DEFAULT_SETTINGS, settings } from "$lib/settings.svelte";
 import { chime } from "$lib/sound";
 import { streak } from "$lib/streak.svelte";
-import { EXTRA_GRACE_MS, Timer } from "$lib/timer.svelte";
+import { Timer } from "$lib/timer.svelte";
 
 vi.mock("$lib/sound", () => ({ chime: vi.fn(), unlockAudio: vi.fn() }));
 
@@ -20,12 +20,6 @@ let timer: Timer;
 function wait(ms: number): void {
   vi.advanceTimersByTime(ms);
   timer.tick();
-}
-
-/** Planned focus, then all of the extra time: the session is over. */
-function finishWithExtra(): void {
-  wait(timer.sessionMinutes * MINUTE); // planned focus done: extra time starts
-  wait(timer.extraBudget * MINUTE);
 }
 
 beforeEach(() => {
@@ -53,166 +47,50 @@ describe("Timer", () => {
     expect(timer.remaining).toBe(40 * MINUTE);
   });
 
-  test("only allows the pauses in the budget", () => {
-    timer.startFocus();
-    timer.pause();
-    expect(timer.phase).toBe("paused");
-    timer.resume();
-    timer.pause(); // 25 min allows one pause only
-    expect(timer.phase).toBe("focus");
-    expect(timer.primaryDisabled).toBe(true);
-    expect(timer.primaryLabel).toBe("No pauses left");
-    expect(timer.pausesUsed).toBe(1);
-  });
-
-  test("a pause freezes the time and resumes by itself after 3 minutes", () => {
+  test("pauses as often as you like, and the clock waits", () => {
     timer.startFocus();
     wait(5 * MINUTE);
+    for (let i = 0; i < 4; i++) {
+      timer.pause();
+      expect(timer.phase).toBe("paused");
+      wait(10 * MINUTE); // much longer than a micro-break: still paused
+      expect(timer.phase).toBe("paused");
+      expect(timer.remaining).toBe(20 * MINUTE);
+      timer.resume();
+    }
+    expect(timer.pausesUsed).toBe(4);
+    expect(timer.primaryLabel).toBe("Pause");
+  });
+
+  test("a pause shows how long it has lasted", () => {
+    timer.startFocus();
     timer.pause();
-    wait(2 * MINUTE);
-    expect(timer.phase).toBe("paused");
-    expect(timer.remaining).toBe(20 * MINUTE);
-    wait(1 * MINUTE);
-    expect(timer.phase).toBe("focus");
-    expect(timer.message).toBe("Pause over. Back to it.");
+    wait(90 * 1000);
+    expect(timer.pausedFor).toBe(90 * 1000);
+    timer.resume();
+    expect(timer.pausedFor).toBe(0);
   });
 
-  test("when focus ends, extra time starts counting by itself", () => {
-    timer.startFocus(); // 25 min: up to 12 extra minutes (half the pool)
-    wait(25 * MINUTE);
-    expect(timer.phase).toBe("focus");
-    expect(timer.inOvertime).toBe(true);
-    expect(timer.phaseLabel).toBe("Extra time");
-    expect(timer.remaining).toBe(12 * MINUTE);
-    expect(timer.primaryLabel).toBe("Start 5-min break");
-    wait(4 * MINUTE);
-    expect(timer.extensionUsed).toBe(4);
-    expect(timer.extraPoolLeft).toBe(21);
-    wait(8 * MINUTE);
-    expect(timer.phase).toBe("break"); // this session's share is used up
-    expect(timer.workedMinutes).toBe(37);
-    expect(timer.breakMinutes).toBe(7);
-  });
-
-  test("a break in the first 30 s counts as focus, not as extra time", () => {
+  test("when focus ends, the alarm rings and the plan's break is offered", () => {
     timer.startFocus();
     wait(25 * MINUTE);
-    wait(20 * 1000);
-    expect(timer.inGrace).toBe(true);
-    timer.primaryAction(); // "Start 5-min break"
-    expect(timer.phase).toBe("break");
-    expect(history.sessions[0]).toMatchObject({
-      end: new Date(2026, 11, 7, 9, 25, 20).getTime(),
-      workedMin: 25,
-      extraMin: 0,
-    });
-  });
-
-  test("a break during extra time counts the extra minutes worked", () => {
-    timer.startFocus();
-    wait(25 * MINUTE);
-    wait(EXTRA_GRACE_MS);
-    expect(timer.inGrace).toBe(false);
-    wait(6 * MINUTE);
-    timer.primaryAction();
-    expect(timer.phase).toBe("break");
-    expect(timer.breakMinutes).toBe(6);
-    expect(history.sessions[0]).toMatchObject({ workedMin: 31, extraMin: 6 });
-  });
-
-  test("'Need more time' takes the extra time without waiting", () => {
-    timer.startFocus();
-    wait(25 * MINUTE);
-    wait(10 * 1000);
-    timer.takeExtra();
-    expect(timer.inGrace).toBe(false);
-    expect(timer.inOvertime).toBe(true);
-    wait(MINUTE);
-    expect(timer.extensionUsed).toBe(1);
-  });
-
-  test("time after the extra time isn't counted", () => {
-    timer.startFocus();
-    finishWithExtra();
-    wait(7 * MINUTE);
-    expect(history.sessions[0]).toMatchObject({
-      end: new Date(2026, 11, 7, 9, 37).getTime(),
-      workedMin: 37,
-      extraMin: 12,
-    });
-  });
-
-  test("no pauses during extra time", () => {
-    timer.startFocus();
-    wait(25 * MINUTE);
-    timer.pause();
-    expect(timer.phase).toBe("focus");
-    expect(timer.pausesUsed).toBe(0);
-    expect(timer.primaryDisabled).toBe(false);
-  });
-
-  test("without an extra-time budget, the break starts right away", () => {
-    plans.select("deep");
-    timer.planOverride = { ...timer.plan, focus: 90 };
-    timer.startFocus();
-    wait(90 * MINUTE);
-    expect(timer.phase).toBe("break");
+    expect(timer.phase).toBe("focus-done");
     expect(timer.ringing).toBe(true);
-    timer.planOverride = null;
+    expect(timer.workedMinutes).toBe(25);
+    expect(timer.breakMinutes).toBe(5);
+    expect(timer.primaryLabel).toBe("Start 5-min break");
+    wait(10 * MINUTE); // it waits for you: no time is added
+    expect(timer.phase).toBe("focus-done");
+    expect(timer.displayMs).toBe(0);
   });
 
-  test("the extra time is a pool for the round, and refills after the long break", () => {
-    const extra: number[] = [];
-    const left: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      timer.startFocus();
-      extra.push(timer.extraBudget);
-      wait(25 * MINUTE);
-      wait(EXTRA_GRACE_MS);
-      wait(8 * MINUTE); // 8 extra minutes, while there are some
-      if (timer.phase === "focus") timer.startBreak();
-      expect(timer.phase).toBe("break");
-      left.push(timer.extraPoolLeft);
-      wait(timer.breakMinutes * MINUTE);
-    }
-    // At most half the pool (12 of 25) per session, and no more than is left
-    expect(extra).toEqual([12, 12, 9, 1, 12]);
-    expect(left).toEqual([17, 9, 1, 0, 17]);
-  });
-
-  test("with the pool empty, the break starts as soon as focus ends", () => {
-    for (let i = 0; i < 3; i++) {
-      timer.startFocus();
-      finishWithExtra(); // 12 + 12 + 1: the whole pool
-      wait(timer.breakMinutes * MINUTE);
-    }
-    timer.startFocus();
-    expect(timer.extraBudget).toBe(0);
-    wait(25 * MINUTE);
-    expect(timer.phase).toBe("break");
-    expect(timer.breakKind).toBe("long");
-  });
-
-  test("a fresh cycle refills the extra time", () => {
-    timer.startFocus();
-    finishWithExtra();
-    timer.reset();
-    wait(16 * MINUTE); // longer than the long break
-    timer.startFocus();
-    expect(timer.extraBudget).toBe(12);
-  });
-
-  test("the break grows with the time worked and stays between 3 and 30", () => {
-    plans.select("deep"); // 50 min focus, 10 min break, 25 extra
+  test("the break is the plan's, whatever was worked", () => {
+    plans.select("deep");
     timer.startFocus();
     wait(50 * MINUTE);
-    wait(25 * MINUTE - 1); // 74 min worked, a moment before the end
-    timer.finishFocus();
-    expect(timer.breakMinutes).toBe(15);
-    for (let i = 0; i < 40; i++) timer.changeBreak(1);
-    expect(timer.breakMinutes).toBe(30);
-    for (let i = 0; i < 40; i++) timer.changeBreak(-1);
-    expect(timer.breakMinutes).toBe(3);
+    expect(timer.breakMinutes).toBe(10);
+    timer.startBreak();
+    expect(timer.remaining).toBe(10 * MINUTE);
   });
 
   test("starting the break saves the session to the history", () => {
@@ -221,22 +99,20 @@ describe("Timer", () => {
     timer.pause();
     wait(1 * MINUTE);
     timer.resume();
-    wait(20 * MINUTE); // planned focus done
-    wait(5 * MINUTE); // and 5 extra minutes
-    timer.primaryAction(); // "Start 6-min break"
+    wait(20 * MINUTE); // focus done
+    timer.primaryAction(); // "Start 5-min break"
     expect(timer.phase).toBe("break");
     expect(history.sessions).toHaveLength(1);
     expect(history.sessions[0]).toMatchObject({
       start: new Date(2026, 11, 7, 9, 0).getTime(),
-      end: new Date(2026, 11, 7, 9, 31).getTime(), // 30 min of work + 1 min paused
+      end: new Date(2026, 11, 7, 9, 26).getTime(), // 25 min of work + 1 min paused
       plannedMin: 25,
-      workedMin: 30,
-      extraMin: 5,
+      workedMin: 25,
       pauses: 1,
       outcome: "full",
     });
-    expect(history.today).toMatchObject({ sessions: 1, focusMinutes: 30 });
-    wait(6 * MINUTE);
+    expect(history.today).toMatchObject({ sessions: 1, focusMinutes: 25 });
+    wait(5 * MINUTE);
     expect(timer.phase).toBe("break-done");
   });
 
@@ -303,7 +179,7 @@ describe("Timer", () => {
     expect(seen).toEqual([0, 1, 2, 3, 4]); // all 4 filled during the long break
     wait(15 * MINUTE);
     expect(timer.cycleDone).toBe(0);
-    expect(timer.phaseLabel).toBe("Break's over");
+    expect(timer.phaseLabel).toBe("Back to it?");
   });
 
   test("a long break is labelled as such", () => {
@@ -321,46 +197,43 @@ describe("Timer", () => {
 });
 
 describe("Alarm and automatic settings", () => {
-  test("the end of planned focus chimes once, the end of extra time rings", () => {
+  test("the end of focus rings for the chosen time", () => {
     settings.current.alarmSeconds = 10;
     timer.startFocus();
     wait(25 * MINUTE);
-    expect(chime).toHaveBeenCalledTimes(1);
-    expect(timer.ringing).toBe(false);
-    wait(12 * MINUTE);
     expect(timer.ringing).toBe(true);
-    expect(chime).toHaveBeenCalledTimes(2);
+    expect(chime).toHaveBeenCalledTimes(1);
     for (let i = 0; i < 40; i++) wait(250); // 10 seconds
     expect(timer.ringing).toBe(false);
-    expect(chime).toHaveBeenCalledTimes(5); // 4 rings: at 0, 2.5, 5 and 7.5 s
+    expect(chime).toHaveBeenCalledTimes(4); // at 0, 2.5, 5 and 7.5 s
   });
 
   test("'until I stop it' keeps ringing until Stop", () => {
     settings.current.alarmSeconds = 0;
     timer.startFocus();
-    finishWithExtra();
+    wait(25 * MINUTE);
     wait(10 * MINUTE);
     expect(timer.ringing).toBe(true);
     timer.stopAlarm();
     expect(timer.ringing).toBe(false);
-    expect(timer.phase).toBe("break-done");
+    expect(timer.phase).toBe("focus-done");
   });
 
   test("the big button stops the alarm", () => {
     settings.current.alarmSeconds = 0;
     timer.startFocus();
-    finishWithExtra();
-    expect(timer.phase).toBe("break"); // it started by itself
+    wait(25 * MINUTE);
     expect(timer.ringing).toBe(true);
-    timer.primaryAction(); // "Skip break"
+    timer.primaryAction(); // "Start 5-min break"
     expect(timer.ringing).toBe(false);
+    expect(timer.phase).toBe("break");
   });
 
   test("the break and the next session can start by themselves", () => {
     settings.current.autoBreak = true;
     settings.current.autoFocus = true;
     timer.startFocus();
-    wait(25 * MINUTE); // no extra time: straight to the break
+    wait(25 * MINUTE); // straight to the break
     expect(timer.phase).toBe("break");
     expect(timer.ringing).toBe(true); // still rings, so you know to stop
     expect(history.sessions).toHaveLength(1);
@@ -402,7 +275,6 @@ describe("Streak", () => {
       end: Date.now(),
       plannedMin: 25,
       workedMin: 20,
-      extraMin: 0,
       pauses: 0,
       outcome: "abandoned",
     });
@@ -444,11 +316,8 @@ describe("Notifications", () => {
   test("the end of a session shows a toast and a desktop notification", () => {
     timer.startFocus();
     wait(25 * MINUTE);
-    expect(toasts.list.at(-1)?.text).toMatch(/Focus done/);
+    expect(toasts.list.at(-1)?.text).toMatch(/Session done/);
     expect(sent).toEqual([expect.objectContaining({ tag: "focus-end" })]);
-    wait(12 * MINUTE); // and the extra time
-    expect(toasts.list.map((t) => t.text).join(" ")).toMatch(/Session done/);
-    expect(sent).toHaveLength(2);
   });
 
   test("no desktop notification while the tab is visible", () => {
@@ -471,18 +340,16 @@ describe("Notifications", () => {
     expect(sent.map((n) => n.tag)).toEqual(["focus-end"]);
   });
 
-  test("a heads-up 30 seconds before a pause ends, once", () => {
+  test("a pause never sends a notification", () => {
     timer.startFocus();
     timer.pause();
-    wait(2 * MINUTE);
+    wait(30 * MINUTE);
     expect(sent).toHaveLength(0);
-    wait(31 * 1000);
-    wait(1000);
-    expect(sent).toEqual([expect.objectContaining({ tag: "pause-ending" })]);
+    expect(timer.phase).toBe("paused");
   });
 });
 
-describe("Coins and the Good enough pass", () => {
+describe("Coins and the finish-early pass", () => {
   test("a finished session earns coins", () => {
     const before = wallet.balance;
     timer.startFocus();

@@ -1,9 +1,8 @@
 // ==========================================================
 // rooms.ts: study rooms, as data and small pure functions.
 // ==========================================================
-import type { BreakKind } from "../budget";
 import type { Plan } from "../plans.svelte";
-import type { Phase, TimerState } from "../timer.svelte";
+import type { BreakKind, Phase, TimerState } from "../timer.svelte";
 
 export type RoomMode = "apart" | "host" | "anyone" | "vote";
 
@@ -15,11 +14,11 @@ export const MODES: Record<RoomMode, { name: string; about: string }> = {
   },
   host: {
     name: "Host leads",
-    about: "One timer for all. Only the host starts, pauses or extends it.",
+    about: "One timer for all. Only the host starts, pauses or skips.",
   },
   anyone: {
     name: "Anyone can",
-    about: "One timer for all, and anyone can pause or extend it.",
+    about: "One timer for all, and anyone can start, pause or skip.",
   },
   vote: {
     name: "Vote",
@@ -39,26 +38,21 @@ export interface RoomRow {
 }
 
 export type Status =
-  "studying" | "paused" | "extra" | "short-break" | "long-break" | "resting";
+  "studying" | "paused" | "short-break" | "long-break" | "resting";
 
 export const STATUS_LABELS: Record<Status, string> = {
   studying: "Studying",
   paused: "Paused",
-  extra: "Extra time",
   "short-break": "Short break",
   "long-break": "Long break",
   resting: "Resting",
 };
 
 /** What a member is doing, from their timer. */
-export function statusOf(
-  phase: Phase,
-  breakKind: BreakKind,
-  inOvertime: boolean,
-): Status {
+export function statusOf(phase: Phase, breakKind: BreakKind): Status {
   switch (phase) {
     case "focus":
-      return inOvertime ? "extra" : "studying";
+      return "studying";
     case "paused":
       return "paused";
     case "break":

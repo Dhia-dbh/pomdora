@@ -11,7 +11,6 @@ function record(overrides: Partial<SessionRecord> = {}): SessionRecord {
     end: new Date(2026, 11, 7, 9, 25).getTime(),
     plannedMin: 25,
     workedMin: 25,
-    extraMin: 0,
     pauses: 0,
     outcome: "full",
     ...overrides,
@@ -23,11 +22,11 @@ describe("history", () => {
     const { totals } = await import("$lib/history.svelte");
     expect(
       totals([
-        record({ workedMin: 35, extraMin: 10, pauses: 1 }),
+        record({ workedMin: 35, pauses: 1 }),
         record({ outcome: "early", workedMin: 22 }),
         record({ outcome: "abandoned", workedMin: 8, pauses: 1 }),
       ]),
-    ).toEqual({ sessions: 2, focusMinutes: 65, extraMinutes: 10, pauses: 2 });
+    ).toEqual({ sessions: 2, focusMinutes: 65, pauses: 2 });
   });
 
   test("sessions are saved and loaded again on the next visit", async () => {

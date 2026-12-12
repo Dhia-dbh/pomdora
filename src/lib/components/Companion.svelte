@@ -231,9 +231,7 @@
     return { destroy: () => animation.cancel() };
   }
 
-  const mood = $derived(
-    homeMood(timer.phase, timer.extensionUsed, timer.extraLeft),
-  );
+  const mood = $derived(homeMood(timer.phase));
   // It stays on the clock while you focus: anything else would distract
   const playful = $derived(
     settings.current.companion && timer.phase !== "focus",
@@ -909,7 +907,6 @@
     } else if (
       settings.current.companion &&
       timer.phase === "focus" &&
-      !timer.inOvertime && // the chime called you back: no bite for that
       hiddenAt &&
       Date.now() - hiddenAt > 10_000
     ) {

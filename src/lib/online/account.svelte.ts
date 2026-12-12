@@ -105,7 +105,7 @@ class Account {
       const { data, error } = await sb
         .from("sessions")
         .select(
-          "id, started_at, ended_at, planned_min, worked_min, extra_min, pauses, outcome",
+          "id, started_at, ended_at, planned_min, worked_min, pauses, outcome",
         )
         .order("started_at");
       if (error) throw error;

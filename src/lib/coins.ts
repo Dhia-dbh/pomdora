@@ -12,7 +12,7 @@ export const WELCOME_GIFT = 20;
 
 export const PRICES = {
   freeze: 40,
-  pass: 15, // the "Good enough pass": finish in the last 20 %
+  pass: 15, // the finish-early pass: wrap up in the last 20 %
 } as const;
 
 /** The pass can be used once this much of the planned session is done. */

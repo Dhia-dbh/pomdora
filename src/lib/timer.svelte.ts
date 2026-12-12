@@ -4,21 +4,9 @@
 // it stores *when* the phase ends, so background tabs stay accurate.
 // ==========================================================
 import {
-  BREAK_LIMITS,
-  PAUSE_MAX_MINUTES,
-  breakKindAfter,
-  breakLength,
-  extensionBudget,
-  extraPool,
-  pauseBudget,
-  type BreakKind,
-} from "./budget";
-import {
   BREAK_MESSAGES,
   BUTTON_LABELS,
   END_MESSAGES,
-  EXTRA_MESSAGES,
-  NO_BUDGET_MESSAGE,
   phaseLabel,
 } from "./copy";
 import { PASS_FROM, PRICES } from "./coins";
@@ -33,6 +21,11 @@ import { streak } from "./streak.svelte";
 import { wallet } from "./wallet.svelte";
 import type { AlarmKind } from "./audio/alarms";
 import { chime } from "./sound";
+
+export type Phase =
+  "idle" | "focus" | "paused" | "focus-done" | "break" | "break-done";
+
+export type BreakKind = "short" | "long";
 
 /** What the big button does in each phase, in words (for room votes). */
 const PRIMARY_ACTIONS: Record<Phase, string> = {
@@ -49,15 +42,10 @@ export interface TimerState {
   phase: Phase;
   endTime: number;
   remainingMs: number;
-  pauseEndsAt: number;
+  pausedAt: number;
   pausesUsed: number;
-  extensionUsed: number;
-  breakMinutes: number;
-  recommendedBreak: number;
   breakKind: BreakKind;
   startedAt: number;
-  extraFrom: number;
-  graceEndsAt: number;
 }
 
 /** While the alarm rings, it chimes again this often. */
@@ -69,24 +57,12 @@ const CHIME_EVERY_MS = 2500;
  */
 const cycle = persisted("pomdora:cycle", { day: "", base: 0, stoppedAt: 0 });
 
-/**
- * The extra time is one budget for a whole round of the long-break cycle:
- * the minutes used so far in `round`. A new round (after the long break,
- * a fresh cycle or a new day) gets the full budget again.
- */
-const extraSpent = persisted("pomdora:extra-spent", { round: "", minutes: 0 });
-
-/** A heads-up this long before a pause ends by itself. */
-const PAUSE_WARNING_MS = 30 * 1000;
-
-/**
- * When focus ends, extra time starts counting, but a break started within
- * this window counts as plain focus, not as extra time.
- */
-export const EXTRA_GRACE_MS = 30 * 1000;
-
-export type Phase =
-  "idle" | "focus" | "paused" | "focus-done" | "break" | "break-done";
+// Older versions kept an extra-time pool here; it's gone
+try {
+  localStorage.removeItem("pomdora:extra-spent");
+} catch {
+  // storage blocked: nothing to clean up
+}
 
 export class Timer {
   phase = $state<Phase>("idle");
@@ -94,23 +70,16 @@ export class Timer {
   now = $state(Date.now()); // refreshed on every tick
   endTime = $state(0); // the moment (in ms) when the phase ends
   remainingMs = $state(0); // frozen time left while paused
-  pauseEndsAt = $state(0); // the moment the current pause ends by itself
+  pausedAt = $state(0); // when the current pause started
   pausesUsed = $state(0);
-  extensionUsed = $state(0); // extra minutes used this session
-  extraFrom = $state(0); // when extra time started (the planned end); 0 = not yet
-  graceEndsAt = $state(0); // until then, a break doesn't count extra time
-  breakMinutes = $state(5); // the break the user will take
-  recommendedBreak = $state(5);
   breakKind = $state<BreakKind>("short");
   ringing = $state(false); // the alarm is going off
   #ringKind: AlarmKind = "focus-end";
   #ringUntil = 0; // when the alarm stops by itself
   #nextChime = 0;
   #finishedEarlyAt: number | null = null; // minutes worked, with the pass
-  #pauseWarned = false; // "the pause ends in 30 s" was said
   #startedAt = 0; // when this focus session started
-  #focusEndedAt = 0; // when its focus time (extra time included) ran out
-  #spentBefore = $state(0); // the pool's minutes used before this session
+  #focusEndedAt = 0; // when its focus time ran out
 
   /**
    * Set by a shared study room: decides whether, and when, a user's action
@@ -127,8 +96,12 @@ export class Timer {
   get sessionMinutes(): number {
     return this.plan.focus;
   }
+  /** The plan's break: the long one every `longEvery`-th session. */
+  get breakMinutes(): number {
+    const { shortBreak, longBreak } = this.plan;
+    return this.breakKind === "long" ? longBreak : shortBreak;
+  }
   get phaseLabel(): string {
-    if (this.inOvertime) return "Extra time";
     return phaseLabel(this.phase, this.breakKind);
   }
   /** Where we are in the long-break cycle: 0 = no session done yet. */
@@ -142,59 +115,17 @@ export class Timer {
     const { day, base } = cycle.current;
     return history.today.sessions - (day === dayKey() ? base : 0);
   }
-  /** This round of the cycle, as a key: day, fresh start, long breaks. */
-  get #round(): string {
-    const { day, base } = cycle.current;
-    const today = dayKey();
-    const rounds = Math.floor(this.#cycleSessions / this.plan.longEvery);
-    return `${today}:${day === today ? base : 0}:${rounds}`;
-  }
-  /** The pool's minutes used in this round, by the sessions saved. */
-  get #extraSpent(): number {
-    const { round, minutes } = extraSpent.current;
-    return round === this.#round ? minutes : 0;
-  }
-  get #betweenSessions(): boolean {
-    return this.phase === "idle" || this.phase === "break-done";
-  }
-  /** The round's extra time, as a health bar: the whole of it... */
-  get extraPool(): number {
-    return extraPool(this.sessionMinutes);
-  }
-  /** ...and what's left of it (this session's extra minutes taken off). */
-  get extraPoolLeft(): number {
-    if (this.#betweenSessions) return this.extraPool - this.#extraSpent;
-    return this.extraPool - this.#spentBefore - this.extensionUsed;
-  }
-  /** The extra time this session may use: at most half the pool. */
-  get extraBudget(): number {
-    // A shared room keeps one budget per session, the same for everyone
-    if (this.gate) return extensionBudget(this.sessionMinutes);
-    const spent = this.#betweenSessions ? this.#extraSpent : this.#spentBefore;
-    return extensionBudget(this.sessionMinutes, spent);
-  }
-  get pauseBudget(): number {
-    return pauseBudget(this.sessionMinutes);
-  }
-  get pausesLeft(): number {
-    return this.pauseBudget - this.pausesUsed;
-  }
-  get extraLeft(): number {
-    return this.extraBudget - this.extensionUsed;
-  }
   get workedMinutes(): number {
-    return this.#finishedEarlyAt ?? this.sessionMinutes + this.extensionUsed;
+    return this.#finishedEarlyAt ?? this.sessionMinutes;
   }
-  /** How much of the planned session (extra time not counted) is done. */
-  get plannedDone(): number {
-    if (this.inOvertime) return 1;
+  /** How much of the session is done, while it runs. */
+  get sessionDone(): number {
     if (this.phase !== "focus") return 0;
-    const elapsed = this.workedMinutes * MINUTE - this.remaining;
-    return elapsed / (this.sessionMinutes * MINUTE);
+    return 1 - this.remaining / (this.sessionMinutes * MINUTE);
   }
-  /** The "Good enough pass" can be used in the last 20 % of the session. */
+  /** The finish-early pass can be used in the last 20 % of the session. */
   get canFinishEarly(): boolean {
-    return this.plannedDone >= PASS_FROM && this.plannedDone < 1;
+    return this.sessionDone >= PASS_FROM && this.sessionDone < 1;
   }
   get isRunning(): boolean {
     return (
@@ -206,6 +137,10 @@ export class Timer {
   get remaining(): number {
     if (this.phase === "paused") return this.remainingMs;
     return Math.max(0, this.endTime - this.now);
+  }
+  /** How long the current pause has lasted. */
+  get pausedFor(): number {
+    return this.phase === "paused" ? Math.max(0, this.now - this.pausedAt) : 0;
   }
   /** What the big clock shows. */
   get displayMs(): number {
@@ -219,40 +154,15 @@ export class Timer {
     if (this.phase === "idle") return 0;
     if (this.phase === "focus-done" || this.phase === "break-done") return 1;
     const minutes =
-      this.phase === "break"
-        ? this.breakMinutes
-        : this.inOvertime
-          ? this.sessionMinutes + this.extraBudget
-          : this.workedMinutes;
+      this.phase === "break" ? this.breakMinutes : this.sessionMinutes;
     const done = 1 - this.remaining / (minutes * MINUTE);
     return Math.min(1, Math.max(0, done));
   }
-  /** The part of the ring that came from extensions. */
-  get extraFraction(): number {
-    if (this.phase === "break" || this.phase === "break-done") return 0;
-    if (this.inOvertime) {
-      return this.extraBudget / (this.sessionMinutes + this.extraBudget);
-    }
-    return this.extensionUsed / this.workedMinutes;
-  }
-  /** The planned focus is over and the extra time is running. */
-  get inOvertime(): boolean {
-    return this.phase === "focus" && this.extraFrom > 0;
-  }
-  /** The first 30 s of extra time: "Need more time?", or a break that's free. */
-  get inGrace(): boolean {
-    return this.inOvertime && this.now < this.graceEndsAt;
-  }
-  /** When the pauses are used up, the Pause button can't be clicked. */
-  get primaryDisabled(): boolean {
-    return this.phase === "focus" && !this.inOvertime && this.pausesLeft <= 0;
-  }
   get primaryLabel(): string {
-    if (this.phase === "focus-done" || this.inOvertime) {
+    if (this.phase === "focus-done") {
       const kind = this.breakKind === "long" ? "long break" : "break";
       return `Start ${this.breakMinutes}-min ${kind}`;
     }
-    if (this.primaryDisabled) return "No pauses left";
     return BUTTON_LABELS[this.phase];
   }
 
@@ -264,9 +174,6 @@ export class Timer {
   #clearSession(): void {
     this.#finishedEarlyAt = null;
     this.pausesUsed = 0;
-    this.extensionUsed = 0;
-    this.extraFrom = 0;
-    this.graceEndsAt = 0;
   }
 
   /** Saves the session that is ending to the history. */
@@ -274,7 +181,7 @@ export class Timer {
     const now = this.#clock();
     const workedMin =
       outcome === "abandoned"
-        ? Math.floor((this.workedMinutes * MINUTE - this.remaining) / MINUTE)
+        ? Math.floor((this.sessionMinutes * MINUTE - this.remaining) / MINUTE)
         : this.workedMinutes;
     if (workedMin < 1) return; // reset straight away: nothing to remember
     const record = {
@@ -283,17 +190,9 @@ export class Timer {
       end: outcome === "abandoned" ? now : this.#focusEndedAt,
       plannedMin: this.sessionMinutes,
       workedMin,
-      extraMin: this.extensionUsed,
       pauses: this.pausesUsed,
       outcome,
     };
-    if (record.extraMin > 0) {
-      // Counted before the session is, so it lands in this session's round
-      extraSpent.current = {
-        round: this.#round,
-        minutes: this.#extraSpent + record.extraMin,
-      };
-    }
     history.add(record);
     streak.note(record);
     const firstFinished =
@@ -319,7 +218,6 @@ export class Timer {
       cycle.current = { ...cycle.current, stoppedAt: 0 };
     }
     this.#clearSession();
-    this.#spentBefore = this.#extraSpent;
     this.phase = "focus";
     this.#startedAt = this.#clock();
     this.endTime = this.#startedAt + this.sessionMinutes * MINUTE;
@@ -335,70 +233,26 @@ export class Timer {
     this.message = `${this.plan.name}: ${this.plan.focus} minutes it is. Press Start when you're ready.`;
   }
 
+  /** Freezes the clock until Resume: as often and as long as you need. */
   pause(): void {
-    if (this.phase !== "focus" || this.inOvertime || this.pausesLeft <= 0)
-      return;
-    const now = this.#clock();
-    this.remainingMs = this.endTime - now;
-    this.pauseEndsAt = now + PAUSE_MAX_MINUTES * MINUTE;
-    this.#pauseWarned = false;
+    if (this.phase !== "focus") return;
+    this.pausedAt = this.#clock();
+    this.remainingMs = this.endTime - this.pausedAt;
     this.pausesUsed++;
     this.phase = "paused";
-    this.message = `Paused. The timer continues in ${PAUSE_MAX_MINUTES} minutes either way.`;
+    this.message = "Paused. The clock waits for you.";
   }
 
-  resume(auto = false): void {
+  resume(): void {
     if (this.phase !== "paused") return;
     this.endTime = this.#clock() + this.remainingMs;
     this.phase = "focus";
-    this.message = auto
-      ? "Pause over. Back to it."
-      : "Welcome back. Where were we?";
+    this.message = "Welcome back. Where were we?";
   }
 
   #act(action: string, run: () => void): void {
     if (this.gate) this.gate(action, run);
     else run();
-  }
-
-  /** "Need more time?": the extra time is taken now, no 30 s wait. */
-  takeExtra(): void {
-    if (!this.inGrace) return;
-    this.#act("take extra time", () => {
-      if (!this.inGrace) return;
-      this.graceEndsAt = this.#clock();
-      this.message = pick(EXTRA_MESSAGES);
-    });
-  }
-
-  /** Planned focus is up: one chime, and the extra time starts counting. */
-  #startExtra(): void {
-    this.extraFrom = this.endTime;
-    this.graceEndsAt = this.endTime + EXTRA_GRACE_MS;
-    this.endTime += this.extraBudget * MINUTE;
-    this.#planBreak();
-    this.message = "Time's up! Take your break, or keep going for a bit.";
-    chime("focus-end");
-    notify(
-      `Focus done! Time for a ${this.breakMinutes}-min break, or a little extra time. ✍️`,
-      "focus-end",
-    );
-  }
-
-  /** The extra minutes counted so far: none in the first 30 s. */
-  #extraUntil(moment: number): number {
-    if (moment < this.graceEndsAt) return 0;
-    const minutes = Math.floor((moment - this.extraFrom) / MINUTE);
-    return Math.min(this.extraBudget, minutes);
-  }
-
-  /** Extra time ends (used up, or a break was started): focus is over. */
-  #endExtra(): void {
-    const end = Math.min(this.#clock(), this.endTime); // not a second after
-    this.extensionUsed = this.#extraUntil(end);
-    this.endTime = end;
-    this.extraFrom = 0;
-    this.finishFocus();
   }
 
   reset(): void {
@@ -407,7 +261,6 @@ export class Timer {
   }
 
   #reset(): void {
-    if (this.inOvertime) this.#endExtra(); // the planned focus was done
     if (this.phase === "focus" || this.phase === "paused") {
       this.#saveSession("abandoned");
     } else if (this.phase === "focus-done") {
@@ -424,39 +277,28 @@ export class Timer {
   }
 
   /**
-   * The "Good enough pass": ends the session now, in its last 20 %, for
+   * The finish-early pass: ends the session now, in its last 20 %, for
    * coins. It counts as finished; only the time worked is recorded.
    */
   finishEarly(): boolean {
     if (!this.canFinishEarly || !wallet.spend(PRICES.pass)) return false;
-    const worked = this.workedMinutes * MINUTE - this.remaining;
+    const worked = this.sessionMinutes * MINUTE - this.remaining;
     this.#finishedEarlyAt = Math.floor(worked / MINUTE);
     this.endTime = this.#clock();
     this.finishFocus();
-    this.message = "Good enough! You finished early, and that's fine. 🌿";
+    this.message = "Wrapped up early. Nice work! 🌿";
     return true;
   }
 
   finishFocus(): void {
     this.#focusEndedAt = this.endTime;
-    this.#planBreak();
+    this.breakKind =
+      (this.#cycleSessions + 1) % this.plan.longEvery === 0 ? "long" : "short";
     this.phase = "focus-done";
-    this.message = this.extraLeft > 0 ? pick(END_MESSAGES) : NO_BUDGET_MESSAGE;
-  }
-
-  /** The break that fits the work done so far. */
-  #planBreak(): void {
-    const { focus, shortBreak, longBreak, longEvery } = this.plan;
-    this.breakKind = breakKindAfter(this.#cycleSessions, longEvery);
-    const planned = this.breakKind === "long" ? longBreak : shortBreak;
-    this.recommendedBreak = this.#clampBreak(
-      breakLength(planned, focus, this.workedMinutes),
-    );
-    this.breakMinutes = this.recommendedBreak;
+    this.message = pick(END_MESSAGES);
   }
 
   startBreak(): void {
-    if (this.inOvertime) this.#endExtra(); // the minutes so far count
     if (this.phase !== "focus-done") return;
     this.#saveSession(this.#outcome);
     this.phase = "break";
@@ -469,25 +311,10 @@ export class Timer {
     this.message = "Break's over. Ready for the next one?";
   }
 
-  #clampBreak(minutes: number): number {
-    const { min, max } = BREAK_LIMITS[this.breakKind];
-    return Math.min(max, Math.max(min, minutes));
-  }
-
-  changeBreak(delta: number): void {
-    if (this.phase !== "focus-done") return;
-    this.#act(delta > 0 ? "lengthen the break" : "shorten the break", () => {
-      this.breakMinutes = this.#clampBreak(this.breakMinutes + delta);
-    });
-  }
-
   /** The big button (and the Space key). */
   primaryAction(): void {
     this.stopAlarm();
-    const action = this.inOvertime
-      ? "start the break"
-      : PRIMARY_ACTIONS[this.phase];
-    this.#act(action, () => this.#primary());
+    this.#act(PRIMARY_ACTIONS[this.phase], () => this.#primary());
   }
 
   #primary(): void {
@@ -496,7 +323,7 @@ export class Timer {
       case "break-done":
         return this.startFocus();
       case "focus":
-        return this.inOvertime ? this.startBreak() : this.pause();
+        return this.pause();
       case "paused":
         return this.resume();
       case "focus-done":
@@ -512,15 +339,10 @@ export class Timer {
       phase: this.phase,
       endTime: this.endTime,
       remainingMs: this.remainingMs,
-      pauseEndsAt: this.pauseEndsAt,
+      pausedAt: this.pausedAt,
       pausesUsed: this.pausesUsed,
-      extensionUsed: this.extensionUsed,
-      breakMinutes: this.breakMinutes,
-      recommendedBreak: this.recommendedBreak,
       breakKind: this.breakKind,
       startedAt: this.#startedAt,
-      extraFrom: this.extraFrom,
-      graceEndsAt: this.graceEndsAt,
     };
   }
 
@@ -530,7 +352,6 @@ export class Timer {
    */
   restore(s: TimerState): void {
     const sessionOver = ["break", "break-done", "idle"].includes(s.phase);
-    if (sessionOver && this.inOvertime) this.#endExtra(); // planned focus done
     const was = this.phase;
     if (sessionOver && was === "focus-done") {
       this.#saveSession(this.#outcome);
@@ -545,20 +366,14 @@ export class Timer {
     }
     if (s.phase === "focus" && s.startedAt !== this.#startedAt) {
       this.#clearSession();
-      this.#spentBefore = this.#extraSpent;
     }
     this.#startedAt = s.startedAt;
     this.phase = s.phase;
     this.endTime = s.endTime;
     this.remainingMs = s.remainingMs;
-    this.pauseEndsAt = s.pauseEndsAt;
+    this.pausedAt = s.pausedAt ?? 0;
     this.pausesUsed = s.pausesUsed;
-    this.extensionUsed = s.extensionUsed;
-    this.breakMinutes = s.breakMinutes;
-    this.recommendedBreak = s.recommendedBreak;
     this.breakKind = s.breakKind;
-    this.extraFrom = s.extraFrom ?? 0;
-    this.graceEndsAt = s.graceEndsAt ?? 0;
     this.#clock();
   }
 
@@ -577,24 +392,16 @@ export class Timer {
     this.ringing = false;
   }
 
-  /**
-   * Focus time is up. The planned part: extra time starts (unless the
-   * break starts by itself, or the round has no extra time left). The
-   * extra part: the alarm rings and the break starts.
-   */
+  /** Focus time is up: the alarm rings, and the break may start by itself. */
   #focusTimeUp(): void {
-    // In a shared room, the room decides: no one's own automatic settings
-    const autoBreak = !this.gate && settings.current.autoBreak;
-    if (this.inOvertime) this.#endExtra();
-    else if (!autoBreak && this.extraBudget > 0) return this.#startExtra();
-    else this.finishFocus();
+    this.finishFocus();
     this.#ring("focus-end");
     notify(
       `Session done! Nice work. Time for a ${this.breakMinutes}-min ${this.breakKind === "long" ? "long break" : "break"}. ☕`,
       "focus-end",
     );
-    // No extra time left in the round: nothing to wait for, the break starts
-    if (autoBreak || (!this.gate && this.extraLeft <= 0)) this.startBreak();
+    // In a shared room, the room decides: no one's own automatic settings
+    if (settings.current.autoBreak && !this.gate) this.startBreak();
   }
 
   #breakTimeUp(): void {
@@ -616,24 +423,8 @@ export class Timer {
 
     if (this.phase === "focus" && now >= this.endTime) {
       this.#focusTimeUp();
-    } else if (this.inOvertime) {
-      // The extra minutes (and so the break) grow as they're worked
-      const extra = this.#extraUntil(now);
-      if (extra !== this.extensionUsed) {
-        this.extensionUsed = extra;
-        this.#planBreak();
-      }
     } else if (this.phase === "break" && now >= this.endTime) {
       this.#breakTimeUp();
-    } else if (this.phase === "paused" && now >= this.pauseEndsAt) {
-      this.resume(true); // the 3 minutes are over
-    } else if (
-      this.phase === "paused" &&
-      !this.#pauseWarned &&
-      this.pauseEndsAt - now <= PAUSE_WARNING_MS
-    ) {
-      this.#pauseWarned = true;
-      notify("Your pause ends in 30 seconds. 🙂", "pause-ending");
     }
   }
 

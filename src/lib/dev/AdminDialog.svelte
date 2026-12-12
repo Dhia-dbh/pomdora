@@ -21,9 +21,8 @@
 
   /** Ends the current phase now: the next tick does the rest. */
   function finishNow(): void {
-    const now = Date.now();
-    if (timer.phase === "paused") timer.pauseEndsAt = now;
-    else timer.endTime = now;
+    if (timer.phase === "paused") timer.resume();
+    timer.endTime = Date.now();
   }
 
   /** The time left, as "mm:ss" (or just minutes). */
@@ -38,7 +37,6 @@
   /** Turns the break being offered (or running) into a long one. */
   function makeBreakLong(): void {
     timer.breakKind = "long";
-    timer.recommendedBreak = timer.breakMinutes = timer.plan.longBreak;
     if (timer.phase === "break")
       timer.endTime = Date.now() + timer.breakMinutes * MINUTE;
   }
@@ -68,7 +66,6 @@
       end,
       plannedMin: minutes,
       workedMin: minutes,
-      extraMin: 0,
       pauses: 0,
       outcome: "full",
     });

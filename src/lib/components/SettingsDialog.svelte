@@ -43,7 +43,7 @@
   />
   <Switch
     bind:checked={s.autoBreak}
-    hint="No extra time. The alarm still rings, so you know it's time to stop."
+    hint="The alarm still rings, so you know it's time to stop."
   >
     Start the break by itself
   </Switch>

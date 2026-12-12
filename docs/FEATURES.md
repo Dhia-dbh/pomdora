@@ -30,7 +30,7 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 ## 0. Foundations (needed by several features)
 
 - **Session log.** Every focus session is saved as one record:
-  `{ id, start, end, plannedMin, workedMin, extraMin, pauses, outcome: "full" | "early" | "abandoned" }`.
+  `{ id, start, end, plannedMin, workedMin, pauses, outcome: "full" | "early" | "abandoned" }`.
   - Records live in IndexedDB (`idb-keyval`, about 1 KB). Years of sessions would outgrow localStorage.
   - Today's stats are computed from the log instead of being stored separately.
   - The timer writes a record when a session ends, is finished early or is reset.
@@ -44,8 +44,8 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
   - **Classic:** 25 min focus, 5 min break, 15 min long break, every 4th session
   - **Deep:** 50 min focus, 10 min break, 30 min long break, every 4th session
 - **Custom plans:** you can add your own combinations (focus 15–90 min in steps of 5, short break 3–30, long break 10–60, long break every 2–8 sessions), rename them and delete them.
-- **Breaks still grow with the work you did.** If you take extra time, the break grows in proportion: Classic with +10 min of extra time gives a 7 min break instead of 5.
-- The extra-time and pause budgets keep the existing rules, based on the focus length.
+- **Breaks follow the plan:** the short break after each session, the long break after every Nth one.
+- **Pauses have no limit.** Pause as often and as long as you need; the clock waits and shows how long you've been away.
 - **Cycle dots** under the timer show where you are ("session 2 of 4"). The cycle restarts after a long break and on a new day.
 
 ## 2. History, streaks and calendar
@@ -66,13 +66,13 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 
 - **Month view (default).** Each day is tinted with the focus colour, relative to **your own best day**: your best day is the strongest colour, and other days are lighter in 4 steps. Frozen days show an ice mark, and today has an outline. Arrows move between months.
 - **Week view.** 7 columns on a time-of-day axis. Each session is a block from its start to its end, so you can see _when_ you study.
-- **Day details (click a day):** total focus time and number of sessions. For each session: start and end time, planned length, extra time and pauses. Plus total pauses for the day.
+- **Day details (click a day):** total focus time and number of sessions. For each session: start and end time, planned length and pauses. Plus total pauses for the day.
 - Copy celebrates what was done ("3 sessions, 1 h 40 min. Nice!"), never what wasn't.
 
 ## 3. Visual themes
 
 - `/impeccable` settles the overall palette and look.
-- Every theme keeps the colour roles: coral = focus, mint = break, amber = extra time, ice blue = paused or frozen.
+- Every theme keeps the colour roles: coral = focus, mint = break, gold = coins, ice blue = paused or frozen.
 - Light and dark plus one or two more are free. Premium themes are sold in the shop.
 - Themes change visuals only, not sounds.
 
@@ -89,15 +89,12 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 - **Focus starts:** two old alarm-clock bells and a hammer pop up on top of the ring with a springy overshoot, then wobble faintly as it ticks.
 - **Pause:** frost creeps over the bells and they go still. **Resume:** the ice shatters off in small shards.
 - **Phase ends** (focus → done, break → done): the bells shake, the hammer strikes, and sound waves ripple out from the ring.
-- **Extra time starts:** a short amber "snooze" bounce.
 - **Break:** the bells turn mint.
 - **Reset:** the bells sink back into the circle.
 
 **Stopping the alarm**
 
-- **When planned focus ends,** it chimes once and the extra time starts counting. The extra time is a pool, shown as a health bar, as long as one session (25 min for Classic). It's shared by a whole round of the long-break cycle: what one session uses, the next ones don't get. One session may take at most half of the pool, so it lasts at least two sessions, and a session plus its extra time still never passes 90 min. The pool fills up again after the long break (or a fresh cycle, or a new day). In a shared room, for now, each session gets half the session as extra time. A break started in the first 30 s counts as focus, not as extra time. In those 30 s, a **Need more time** button takes the extra time straight away.
-- A break can start at any point during extra time; the extra minutes worked count, and the break grows with them.
-- **When the extra time ends,** the alarm rings in full and the break starts. If the round has no extra time left, the break starts as soon as focus ends.
+- **When focus ends,** the alarm rings and the big button offers the plan's break. The break starts when you press it, or by itself if that's switched on.
 - While it rings, a bar shows **Stop**.
 - How it stops depends on the settings (§12).
 
@@ -120,11 +117,10 @@ All sounds are generated in the browser with the Web Audio API: no files to down
 - **In the app (always on, no permission needed):** small toasts for:
   - session over
   - break over
-  - pause ends in 30 s
   - streak saved by a freeze
   - coins earned
 - **On the desktop**, shown only when the tab is hidden.
-- **Before asking for permission,** a small card explains: _"Pomdora will only notify you when: your focus session ends · your break ends · a pause is about to end. Nothing else."_ with **Allow** and **Not now**. The browser's permission prompt appears only after Allow.
+- **Before asking for permission,** a small card explains: _"Pomdora will only notify you when: your focus session ends · your break ends. Nothing else."_ with **Allow** and **Not now**. The browser's permission prompt appears only after Allow.
 - Each desktop notification type can be turned off in settings.
 - No streak reminders. They would need a push server and would break the promise.
 
@@ -132,7 +128,7 @@ All sounds are generated in the browser with the Web Audio API: no files to down
 
 - The tomato in Pandora's box, as described in `STACK.md`. It gets more depth after v1.
 - **It bites the cursor** in two situations:
-  - **You come back to the tab during planned focus.** It pops out and chomps: "Caught you! 😄" Not during extra time: the chime called you back.
+  - **You come back to the tab during planned focus.** It pops out and chomps: "Caught you! 😄"
   - **The cursor comes too close, between sessions** (before the first one, or after a break ends). Pauses, breaks and the end of a session are yours: no chase there. The companion gives a goofy chase, hopping after the cursor. The **Start button is the safe zone**: if the cursor reaches it, the companion stops, cheers and goes home. If it catches the cursor first, it bites.
 - It bites only a whole cursor. When the cursor is already bitten, it licks its lips instead.
 - **Healing:** the cursor goes through 4 stages, from bitten to whole. It moves one stage at each quarter of the next focus session, and is whole when the session finishes. Resetting the session keeps the current stage.
@@ -154,26 +150,26 @@ Coins are spinning gold coins. Earning one plays a little coin flip and sound.
 
 **Earning**
 
-| Action                                                        | Coins                         |
-| ------------------------------------------------------------- | ----------------------------- |
-| Every full 5 min of focus actually worked (extra time counts) | 1                             |
-| Finishing a session (in full, or with an early-finish pass)   | +2                            |
-| First counted session of the day                              | +5                            |
-| Streak of 3 / 7 / 14 / 30 days, then every 30 days            | +10 / +25 / +50 / +100 / +100 |
-| Entering your nickname (welcome gift)                         | +20                           |
+| Action                                                      | Coins                         |
+| ----------------------------------------------------------- | ----------------------------- |
+| Every full 5 min of focus actually worked                   | 1                             |
+| Finishing a session (in full, or with an early-finish pass) | +2                            |
+| First counted session of the day                            | +5                            |
+| Streak of 3 / 7 / 14 / 30 days, then every 30 days          | +10 / +25 / +50 / +100 / +100 |
+| Entering your nickname (welcome gift)                       | +20                           |
 
 - Coins from focus minutes stop after 60 per day (5 h). This keeps sessions that start themselves from farming coins.
 - A typical day of 4 × 25 min earns about 33 coins, so about 230 a week.
 
 **Spending**
 
-| Item                              | Price                                       | Rule                                                                                                                                            |
-| --------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Streak freeze                     | 40                                          | Hold at most 2                                                                                                                                  |
-| Early finish ("Good enough pass") | 15                                          | Only in the last 20% of the planned session. Counts as a finished session, including for the streak. Only the time actually worked is recorded. |
-| Cursor flavour                    | 50–150                                      | Golden: 300                                                                                                                                     |
-| Premium theme                     | 150–250                                     |                                                                                                                                                 |
-| Companion cosmetics               | 80–150 (hats, scarves), 200–400 (box skins) |                                                                                                                                                 |
+| Item                | Price                                       | Rule                                                                                                                                            |
+| ------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Streak freeze       | 40                                          | Hold at most 2                                                                                                                                  |
+| Finish-early pass   | 15                                          | Only in the last 20% of the planned session. Counts as a finished session, including for the streak. Only the time actually worked is recorded. |
+| Cursor flavour      | 50–150                                      | Golden: 300                                                                                                                                     |
+| Premium theme       | 150–250                                     |                                                                                                                                                 |
+| Companion cosmetics | 80–150 (hats, scarves), 200–400 (box skins) |                                                                                                                                                 |
 
 - A freeze costs about one good day of work. A cosmetic costs about 3 days to 2 weeks.
 
@@ -200,15 +196,15 @@ Coins are spinning gold coins. Earning one plays a little coin flip and sound.
 
 **Rooms.** The creator picks a mode from 4 illustrated cards, each with an icon and a small picture of who controls the clock:
 
-| Mode            | Icon idea               | How it works                                                                                 |
-| --------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
-| Together, apart | separate little clocks  | Everyone runs their own timer and budgets, and sees each member's live status                |
-| Host leads      | crown on the clock      | One shared timer. Only the host starts, pauses or extends                                    |
-| Anyone can      | many hands on one clock | One shared timer that anyone can pause or extend                                             |
-| Vote            | ballot box              | One shared timer. Anyone proposes a pause or extension, and a majority within 15 s passes it |
+| Mode            | Icon idea               | How it works                                                                     |
+| --------------- | ----------------------- | -------------------------------------------------------------------------------- |
+| Together, apart | separate little clocks  | Everyone runs their own timer, and sees each member's live status                |
+| Host leads      | crown on the clock      | One shared timer. Only the host starts, pauses or skips                          |
+| Anyone can      | many hands on one clock | One shared timer that anyone can start, pause or skip                            |
+| Vote            | ballot box              | One shared timer. Anyone proposes a change, and a majority within 15 s passes it |
 
-- **Status colours:** studying (coral), paused (ice blue), extra time (amber), short break (mint), long break (deep teal), resting or away (gray).
-- In shared modes, the room's plan sets one shared budget for extra time and pauses.
+- **Status colours:** studying (coral), paused (ice blue), short break (mint), long break (deep teal), resting or away (gray).
+- In shared modes, the room's plan is the same for everyone.
 
 **Backend:** Supabase. It covers email and Google sign-in, Postgres, and Realtime presence for rooms, and it works from a static GitHub Pages site. Without the Supabase environment variables, the online features stay hidden and the app works fully offline.
 
@@ -217,7 +213,7 @@ Coins are spinning gold coins. Earning one plays a little coin flip and sound.
 - **Focus:** plan (built-in or custom), streak minimum.
 - **Alarm:**
   - Stop: after 5 / 10 / 30 s, or ring until dismissed
-  - When focus ends: extra time / start the break automatically (no extra time)
+  - When focus ends: wait for me / start the break automatically
   - When the break ends: wait for me / start the next session automatically
   - Alarm sound and volume
 - **Ambient:** sound, volume, keep playing during breaks.
@@ -231,7 +227,7 @@ Coins are spinning gold coins. Earning one plays a little coin flip and sound.
   - **Rail:** an icon rail on the left that expands on hover
   - **Drawer:** a slide-over drawer opened from a menu button
   - **Dock:** a floating dock at the bottom
-- **Content:** streak and history, shop, companion wardrobe, sounds, settings, rooms and leaderboards (phase 2), "Why these limits?".
+- **Content:** streak and history, shop, companion wardrobe, sounds, settings, rooms and leaderboards (phase 2).
 
 ## 14. Build order
 

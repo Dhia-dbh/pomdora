@@ -1,10 +1,7 @@
 <script lang="ts">
   import AlarmBar from "$lib/components/AlarmBar.svelte";
-  import BreakPicker from "$lib/components/BreakPicker.svelte";
-  import BudgetCard from "$lib/components/BudgetCard.svelte";
   import Controls from "$lib/components/Controls.svelte";
   import CycleDots from "$lib/components/CycleDots.svelte";
-  import ExtendBox from "$lib/components/ExtendBox.svelte";
   import Footer from "$lib/components/Footer.svelte";
   import HelpSection from "$lib/components/HelpSection.svelte";
   import InfoStrip from "$lib/components/InfoStrip.svelte";
@@ -21,12 +18,10 @@
   import TodayCard from "$lib/components/TodayCard.svelte";
   import WeekStrip from "$lib/components/WeekStrip.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
-  import WhyLimits from "$lib/components/WhyLimits.svelte";
   import { formatTime } from "$lib/format";
   import { shouldAskName } from "$lib/companion";
   import { cursor } from "$lib/cursor.svelte";
   import { history } from "$lib/history.svelte";
-  import { nav } from "$lib/nav.svelte";
   import { account } from "$lib/online/account.svelte";
   import { room } from "$lib/online/room.svelte";
   import { desktop, toasts } from "$lib/notify.svelte";
@@ -117,9 +112,7 @@
   const accent = $derived(
     timer.phase === "break" || timer.phase === "break-done"
       ? "var(--break)"
-      : timer.inOvertime
-        ? "var(--extra)"
-        : "var(--focus)",
+      : "var(--focus)",
   );
 
   // The accent lives on <html>, so dialogs and floating bars get it too
@@ -133,12 +126,14 @@
       : "Pomdora",
   );
 
-  // ===== Keyboard shortcuts: Space = big button, R = reset =====
-  // Is the user moving around with Tab (keyboard) or with the mouse?
-  let usingKeyboard = false;
+  // ===== Keyboard: Space = the big button, hold R = stop =====
+  // Tab means the keyboard is driving: a focused button then gets Space
+  // itself. After a click, focus sits on a button by accident, so Space
+  // goes to the timer instead.
+  let tabbing = false;
 
   function onpointerdown(): void {
-    usingKeyboard = false;
+    tabbing = false;
     unlockAudio(); // browsers only allow sound after a click or key press
   }
 
@@ -151,25 +146,25 @@
     }
   }
 
+  /** Keys that belong to something else: a held key, a combo, a dialog. */
+  function notForUs(event: KeyboardEvent): boolean {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey)
+      return true;
+    if (document.querySelector("dialog[open]")) return true;
+    const target = event.target as Element;
+    if (target.closest("input, textarea, [contenteditable]")) return true; // typing
+    return tabbing && target.closest("button, a, summary") !== null;
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     unlockAudio();
-    if (event.key === "Tab") {
-      usingKeyboard = true; // keyboard navigation: buttons handle Space themselves
-      return;
-    }
-    // Ignore held-down keys and combinations like Ctrl+R (reload)
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (document.querySelector("dialog[open]")) return; // a window is open
-
-    // A button reached with Tab: let it handle Space itself
-    const target = event.target as HTMLElement;
-    if (usingKeyboard && target.closest("button, a, input, textarea, summary"))
-      return;
-
+    if (event.key === "Tab") tabbing = true;
+    if (notForUs(event)) return;
+    const key = event.key.toLowerCase();
     if (event.code === "Space") {
-      event.preventDefault(); // no scrolling, and no "click" on a mouse-focused button
-      if (!timer.primaryDisabled) timer.primaryAction();
-    } else if (event.key.toLowerCase() === "r" && timer.isRunning) {
+      event.preventDefault(); // no page scroll, no click on the focused button
+      timer.primaryAction();
+    } else if (key === "r" && timer.isRunning) {
       stopHold.begin(); // held for 3 s, it stops the session
     }
   }
@@ -183,7 +178,7 @@
 <svelte:head><title>{title}</title></svelte:head>
 
 <!-- The first screen holds the whole app; scrolling only reveals the
-     extras (Q&A, help, about) -->
+     extras (help, about) -->
 <div
   class="screen mx-auto flex h-dvh max-w-[68rem] flex-col px-4 pt-3 in-data-[layout=dock]:pb-20 min-[720px]:in-data-[layout=rail]:pl-22 sm:px-6"
 >
@@ -206,16 +201,7 @@
 
       <Controls />
 
-      <!-- A fixed slot, so these appearing never pushes anything around -->
-      <div class="mt-3 flex min-h-[3.75rem] items-start justify-center">
-        {#if timer.phase === "focus-done"}
-          <BreakPicker onwhy={() => nav.go("about")} />
-        {:else if timer.inGrace}
-          <ExtendBox />
-        {/if}
-      </div>
-
-      <div class="min-[900px]:hidden"><InfoStrip /></div>
+      <div class="mt-5 min-[900px]:hidden"><InfoStrip /></div>
     </section>
 
     <aside
@@ -223,7 +209,6 @@
       data-perch-gentle
     >
       <WeekStrip />
-      <BudgetCard />
       <PlanCard />
       <TodayCard />
     </aside>
@@ -233,7 +218,7 @@
     href="#more"
     class="mx-auto mb-2 hidden rounded-md px-2 text-[0.8rem] text-muted focus-ring hover:text-fg min-[900px]:in-data-[layout=drawer]:block min-[900px]:in-data-[layout=rail]:block"
   >
-    Questions, help and about ↓
+    Help and about ↓
   </a>
 </div>
 
@@ -242,7 +227,6 @@
   id="more"
   class="mx-auto grid max-w-[46rem] gap-8 px-6 pt-4 select-text in-data-[layout=dock]:pb-20 min-[720px]:in-data-[layout=rail]:pl-22"
 >
-  <WhyLimits bind:open={nav.whyOpen} />
   <HelpSection />
   <Footer />
 </div>

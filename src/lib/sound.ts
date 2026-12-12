@@ -1,6 +1,6 @@
 // ==========================================================
-// sound.ts: plays the alarm and the background sound.
-// Every sound is made in the browser (see src/lib/audio): no files.
+// sound.ts: the alarm, the companion's crunch and the background sound.
+// Nothing is downloaded: every sound is made in the browser (src/lib/audio).
 // ==========================================================
 import { ALARMS, type AlarmKind, type AlarmSound } from "./audio/alarms";
 import { AMBIENTS, renderAmbient, type AmbientSound } from "./audio/ambient";
@@ -8,15 +8,23 @@ import { settings } from "./settings.svelte";
 
 export { ALARMS, AMBIENTS, type AlarmSound, type AmbientSound };
 
-let audio: AudioContext | null = null;
+/** One audio context for the whole app, made on the first click or key. */
+let ctx: AudioContext | null = null;
 
-/** Must be called from a click, because browsers block sound before that. */
+/**
+ * Browsers keep a page silent until the user interacts with it, so this
+ * runs on every click and key press: the first one creates the context,
+ * later ones wake it if the browser suspended it.
+ */
 export function unlockAudio(): void {
+  if (ctx) {
+    if (ctx.state === "suspended") void ctx.resume();
+    return;
+  }
   try {
-    if (!audio) audio = new AudioContext();
-    if (audio.state === "suspended") void audio.resume();
+    ctx = new AudioContext();
   } catch {
-    audio = null; // no audio support: the app still works silently
+    // No Web Audio here: everything else still works, just quietly
   }
 }
 
@@ -25,38 +33,38 @@ const loudness = (volume: number) => volume * volume;
 
 /** Plays the chosen alarm sound once (or another one, to preview it). */
 export function chime(kind: AlarmKind, sound?: AlarmSound): void {
-  if (!audio) return;
-  const out = audio.createGain();
+  if (!ctx) return;
+  const out = ctx.createGain();
   out.gain.value = loudness(settings.current.alarmVolume) * 2;
-  out.connect(audio.destination);
+  out.connect(ctx.destination);
   ALARMS[sound ?? settings.current.alarmSound].play(
-    audio,
+    ctx,
     out,
-    audio.currentTime + 0.02,
+    ctx.currentTime + 0.02,
     kind,
   );
 }
 
 /** A short, grainy crunch: the companion chewing. Quieter than the alarm. */
 export function crunch(): void {
-  if (!audio) return;
-  const length = Math.floor(audio.sampleRate * 0.09);
-  const buffer = audio.createBuffer(1, length, audio.sampleRate);
+  if (!ctx) return;
+  const length = Math.floor(ctx.sampleRate * 0.09);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < length; i++) {
     const grain = Math.random() < 0.3 ? 1 : 0.35; // crackles, not a hiss
     data[i] = (Math.random() * 2 - 1) * grain * (1 - i / length) ** 3;
   }
-  const source = audio.createBufferSource();
+  const source = ctx.createBufferSource();
   source.buffer = buffer;
-  const filter = audio.createBiquadFilter();
+  const filter = ctx.createBiquadFilter();
   filter.type = "bandpass";
   filter.frequency.value = 1800 + Math.random() * 900; // each bite a bit different
   filter.Q.value = 0.9;
-  const out = audio.createGain();
+  const out = ctx.createGain();
   out.gain.value = loudness(settings.current.alarmVolume) * 0.8;
-  source.connect(filter).connect(out).connect(audio.destination);
-  source.start(audio.currentTime + 0.01);
+  source.connect(filter).connect(out).connect(ctx.destination);
+  source.start(ctx.currentTime + 0.01);
 }
 
 /** Plays one background sound at a time, fading in and out. */
@@ -84,29 +92,29 @@ class Ambient {
     const request = ++this.#request;
     if (this.#playing?.kind === kind) return;
     this.#fadeOut();
-    if (!kind || !audio) return;
-    const ctx = audio;
-    const buffer = await this.#buffer(kind, ctx.sampleRate);
+    if (!kind || !ctx) return;
+    const audio = ctx; // still non-null after the await, for TypeScript
+    const buffer = await this.#buffer(kind, audio.sampleRate);
     if (request !== this.#request) return; // something else was asked for meanwhile
-    const source = ctx.createBufferSource();
+    const source = audio.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
-    const gain = ctx.createGain();
-    const now = ctx.currentTime;
+    const gain = audio.createGain();
+    const now = audio.currentTime;
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(
       loudness(settings.current.ambientVolume),
       now + 2,
     );
-    source.connect(gain).connect(ctx.destination);
+    source.connect(gain).connect(audio.destination);
     source.start();
     this.#playing = { kind, source, gain };
   }
 
   #fadeOut(): void {
-    if (!this.#playing || !audio) return;
+    if (!this.#playing || !ctx) return;
     const { source, gain } = this.#playing;
-    const now = audio.currentTime;
+    const now = ctx.currentTime;
     gain.gain.cancelScheduledValues(now);
     gain.gain.setValueAtTime(gain.gain.value, now);
     gain.gain.linearRampToValueAtTime(0, now + 1.2);
@@ -131,10 +139,10 @@ class Ambient {
   }
 
   setVolume(volume: number): void {
-    if (!this.#playing || !audio) return;
+    if (!this.#playing || !ctx) return;
     this.#playing.gain.gain.setTargetAtTime(
       loudness(volume),
-      audio.currentTime,
+      ctx.currentTime,
       0.1,
     );
   }

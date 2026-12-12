@@ -55,7 +55,7 @@ class Room {
     return !this.current || this.current.mode !== "host" || this.isHost;
   }
   get myStatus(): Status {
-    return statusOf(timer.phase, timer.breakKind, timer.inOvertime);
+    return statusOf(timer.phase, timer.breakKind);
   }
 
   async create(name: string, mode: RoomMode): Promise<string> {

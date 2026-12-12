@@ -1,21 +1,15 @@
 <script lang="ts">
   import { history } from "$lib/history.svelte";
   import { timer } from "$lib/timer.svelte";
-  import BudgetCard from "./BudgetCard.svelte";
   import Dialog from "./Dialog.svelte";
   import PlanCard from "./PlanCard.svelte";
   import TodayCard from "./TodayCard.svelte";
 
-  // On narrow screens the side cards become three small tiles, each
+  // On narrow screens the side cards become two small tiles, each
   // opening its card, so everything still fits on one screen
-  let open = $state<"budget" | "plan" | "today" | null>(null);
+  let open = $state<"plan" | "today" | null>(null);
 
   const tiles = $derived([
-    {
-      id: "budget" as const,
-      label: "Budget",
-      value: `+${timer.extraLeft} min · ${timer.pausesLeft} pause${timer.pausesLeft === 1 ? "" : "s"}`,
-    },
     {
       id: "plan" as const,
       label: "Plan",
@@ -28,13 +22,12 @@
     },
   ]);
   const titles = {
-    budget: "Session budget",
     plan: "Focus plan",
     today: "Today",
   };
 </script>
 
-<div class="grid w-full max-w-[28rem] grid-cols-3 gap-2" data-perch>
+<div class="grid w-full max-w-[28rem] grid-cols-2 gap-2" data-perch>
   {#each tiles as tile (tile.id)}
     <button
       type="button"
@@ -54,7 +47,6 @@
   bind:open={() => open !== null, (o) => !o && (open = null)}
   title={open ? titles[open] : ""}
 >
-  {#if open === "budget"}<BudgetCard plain />{/if}
   {#if open === "plan"}<PlanCard plain />{/if}
   {#if open === "today"}<TodayCard plain />{/if}
 </Dialog>

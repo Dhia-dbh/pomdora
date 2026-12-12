@@ -63,7 +63,7 @@ The room's creator picks how the clock is controlled:
 | Vote            | A change needs more than half of the members to agree within 15 s |
 
 - **Statuses** travel by Realtime presence and are never stored: studying, paused,
-  extra time, short break, long break, or resting.
+  short break, long break, or resting.
 - **The shared timer** is a snapshot on the room row. `set_room_timer()` checks the
   mode before writing it. In vote rooms it needs a passed proposal, and each passed
   proposal can be used once.

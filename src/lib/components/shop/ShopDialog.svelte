@@ -88,9 +88,9 @@
     </div>
   </div>
   <p class="mt-2 text-[0.88rem] text-muted">
-    <strong class="text-fg">Good enough pass</strong> ({PRICES.pass} coins): in the
-    last 20% of a session, a "Good enough" button lets you finish early. It counts
-    as a finished session.
+    <strong class="text-fg">Finish-early pass</strong> ({PRICES.pass} coins): in the
+    last 20% of a session, a "Finish early" button wraps it up now. It counts as a
+    finished session.
   </p>
 
   <h3 class={section}>Your companion</h3>
@@ -156,7 +156,7 @@
           >
             <span class="size-3 rounded-full bg-focus"></span>
             <span class="size-3 rounded-full bg-break"></span>
-            <span class="size-3 rounded-full bg-extra"></span>
+            <span class="size-3 rounded-full bg-gold"></span>
             <span class="size-3 rounded-full bg-ice"></span>
           </div>
         {/snippet}

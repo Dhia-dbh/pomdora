@@ -15,7 +15,7 @@ export type Panel =
   | "admin";
 
 export interface NavItem {
-  id: Panel | "about";
+  id: Panel;
   label: string;
   icon: IconName;
 }
@@ -37,7 +37,6 @@ export const NAV_ITEMS: NavItem[] = [
     : []),
   { id: "sounds", label: "Sounds", icon: "music" },
   { id: "settings", label: "Settings", icon: "gear" },
-  { id: "about", label: "Why these limits?", icon: "info" },
   // Only on the local dev server
   ...(import.meta.env.DEV
     ? [{ id: "admin", label: "Admin (dev)", icon: "wrench" } as const]
@@ -47,19 +46,8 @@ export const NAV_ITEMS: NavItem[] = [
 class Nav {
   /** The panel (dialog) on screen, if any. */
   open = $state<Panel | null>(null);
-  /** The "Why these limits?" section at the bottom of the page. */
-  whyOpen = $state(false);
-
-  go(id: NavItem["id"]): void {
-    if (id === "about") {
-      this.whyOpen = true;
-      // Wait for the section to open, then bring it into view
-      requestAnimationFrame(() =>
-        document.getElementById("why")?.scrollIntoView({ behavior: "smooth" }),
-      );
-    } else {
-      this.open = id;
-    }
+  go(id: Panel): void {
+    this.open = id;
   }
 
   /** Whether a panel is open; closing it clears `open`. */

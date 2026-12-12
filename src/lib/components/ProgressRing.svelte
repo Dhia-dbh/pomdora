@@ -16,15 +16,7 @@
 
   const subTime = $derived.by(() => {
     if (timer.phase === "paused") {
-      const left = Math.max(0, timer.pauseEndsAt - timer.now);
-      return `Resumes by itself in ${formatTime(left)}`;
-    }
-    if (timer.inGrace) {
-      const left = Math.ceil((timer.graceEndsAt - timer.now) / 1000);
-      return `A break now isn't extra time (${left} s)`;
-    }
-    if (timer.inOvertime) {
-      return `${timer.extensionUsed} of ${timer.extraBudget} extra min`;
+      return `Paused for ${formatTime(timer.pausedFor)}`;
     }
     if (timer.phase === "focus-done") {
       return `You worked ${timer.workedMinutes} min`;
@@ -42,15 +34,6 @@
     aria-hidden="true"
   >
     <circle class="stroke-track" cx="100" cy="100" r={RADIUS} />
-    <!-- The amber zone: the part of the ring that came from extensions -->
-    <circle
-      class="stroke-extra opacity-35"
-      cx="100"
-      cy="100"
-      r={RADIUS}
-      style:stroke-dasharray={`${LENGTH * timer.extraFraction} ${LENGTH}`}
-      style:stroke-dashoffset={-LENGTH * (1 - timer.extraFraction)}
-    />
     <circle
       class={[
         timer.phase === "paused" ? "stroke-ice" : "stroke-accent",

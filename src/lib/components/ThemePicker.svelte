@@ -27,7 +27,7 @@
       <span class="flex h-9 items-center gap-1.5 rounded-[9px] bg-surface px-2">
         <span class="size-3 rounded-full bg-focus"></span>
         <span class="size-3 rounded-full bg-break"></span>
-        <span class="size-3 rounded-full bg-extra"></span>
+        <span class="size-3 rounded-full bg-gold"></span>
         <span class="size-3 rounded-full bg-ice"></span>
       </span>
       <span

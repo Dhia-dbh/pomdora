@@ -11,9 +11,8 @@ test("a session round-trips through the server's format", () => {
     start: Date.UTC(2026, 11, 7, 9, 0),
     end: Date.UTC(2026, 11, 7, 9, 31),
     plannedMin: 25,
-    workedMin: 30,
-    extraMin: 5,
-    pauses: 1,
+    workedMin: 25,
+    pauses: 2,
     outcome: "full",
   };
   expect(toRow(record).started_at).toBe("2026-12-07T09:00:00.000Z");

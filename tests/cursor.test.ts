@@ -2,7 +2,15 @@
 // The cursor: its drawing, and how a bite heals.
 // ==========================================================
 import { describe, expect, test, vi } from "vitest";
-import { WHOLE, cursorCss, cursorSvg, heal, type BiteStage } from "$lib/cursor";
+import {
+  FLAVOURS,
+  WHOLE,
+  cursorCss,
+  cursorSvg,
+  heal,
+  type BiteStage,
+  type Flavour,
+} from "$lib/cursor";
 
 /** Runs a focus session from `from` to `to` progress, tick by tick. */
 function focusRun(stage: BiteStage, from: number, to: number, quarter = 0) {
@@ -49,9 +57,44 @@ describe("healing", () => {
 });
 
 describe("drawing", () => {
-  test("a bitten cursor has bite marks, a whole one doesn't", () => {
-    expect(cursorSvg("classic", 0)).toContain("<circle");
-    expect(cursorSvg("classic", WHOLE)).not.toContain("<circle");
+  /** The outline a stage is drawn along. */
+  const outline = (stage: BiteStage) =>
+    cursorSvg("classic", stage).match(/ d="([^"]+)"/)![1];
+  /** How many tooth marks the bite leaves: one arc per tooth. */
+  const teeth = (stage: BiteStage) => outline(stage).match(/A/g)?.length ?? 0;
+  /** Where the bite starts on the top edge (further out = a smaller bite). */
+  const biteStart = (stage: BiteStage) =>
+    Number(outline(stage).match(/^M5 3\.5 ([\d.]+) /)![1]);
+
+  test("a bitten cursor has tooth marks, a whole one doesn't", () => {
+    expect(teeth(0)).toBe(3);
+    expect(teeth(WHOLE)).toBe(0);
+  });
+
+  test("the bite shrinks as it heals, down to a nibble", () => {
+    const stages: BiteStage[] = [0, 1, 2, 3];
+    for (const stage of stages.slice(1)) {
+      expect(biteStart(stage)).toBeGreaterThan(
+        biteStart((stage - 1) as BiteStage),
+      );
+      expect(teeth(stage)).toBeLessThanOrEqual(teeth((stage - 1) as BiteStage));
+    }
+    expect(teeth(3)).toBe(1);
+  });
+
+  test("a bite never touches the tip, so clicks still land where it points", () => {
+    for (const stage of [0, 1, 2, 3, WHOLE] as BiteStage[]) {
+      expect(outline(stage)).toMatch(/^M5 3\.5 /);
+    }
+  });
+
+  test("every flavour is bitten the same way", () => {
+    for (const flavour of Object.keys(FLAVOURS) as Flavour[]) {
+      const svg = cursorSvg(flavour, 0);
+      expect(svg).toContain(outline(0));
+      expect(svg).toContain(FLAVOURS[flavour].fill);
+      expect(svg).toContain(FLAVOURS[flavour].rim);
+    }
   });
 
   test("the CSS points the hotspot at the tip", () => {
@@ -61,12 +104,15 @@ describe("drawing", () => {
   });
 });
 
-test("the bitten piece is the cursor, cut to the bite marks", async () => {
+test("the bitten piece is the cursor, cut along the bite line", async () => {
   const { pieceSvg, FLAVOURS } = await import("$lib/cursor");
   const svg = pieceSvg("strawberry");
   expect(svg).toContain("clip-path");
   expect(svg).toContain(FLAVOURS.strawberry.fill);
   expect(svg).toContain(FLAVOURS.strawberry.rim);
+  // The same tooth marks as the bitten cursor, so the two fit together
+  const marks = cursorSvg("strawberry", 0).match(/A[^Q]+/)![0];
+  expect(svg).toContain(marks);
 });
 
 describe("keeping a bite", () => {

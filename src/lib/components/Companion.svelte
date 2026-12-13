@@ -7,6 +7,7 @@
     flightPath,
     SAYINGS,
     approach,
+    biteToast,
     homeMood,
     isThrow,
     jetToward,
@@ -119,17 +120,19 @@
   let grabbedFrom = $state<"home" | "out" | null>(null);
 
   let home = $state<HTMLDivElement>();
-  let pointer = { x: -1e4, y: -1e4, safe: false };
+  /** The mouse cursor; `here`: on the page (not off on the tab bar). */
+  let pointer = { x: -1e4, y: -1e4, safe: false, here: false };
   let chaseStart = 0;
   let restUntil = 0; // no new chase before this
   let nearSince = 0; // calm motion: how long the cursor has been near
   let frame = 0;
   let last = 0;
-  let timers = { speech: 0, stroll: 0, perch: 0 };
+  let timers = { speech: 0, stroll: 0, perch: 0, caught: 0 };
   const later = new Set<number>(); // the steps of a bite
 
   // The bite, on screen
-  const TEAR_MS = 420; // the jaws snap shut, then the piece flies
+  const SHUT_MS = 150; // the jaws close on the cursor (35 % of their 0.42 s)
+  const TEAR_MS = 420; // then the piece is torn off, and flies
   const CHEWS = 3;
   const CHEW_MS = 670; // one chomp animation
   const CRUMB_MS = 650;
@@ -499,31 +502,29 @@
   }
 
   /**
-   * CHOMP: the piece is torn off the cursor and flies into its mouth,
-   * where it gets chewed (crumbs, crunches), then a word on the flavour.
+   * CHOMP: the jaws close on the cursor and tear a piece off, which flies
+   * into its mouth, where it gets chewed (crumbs, crunches), then a word
+   * on the flavour. `peeked`: caught back on the tab mid-focus, so a toast
+   * says why, long after the speech bubble is gone.
    */
-  function bite(opening?: string): void {
+  function bite(peeked = false): void {
     // During a session, a bite is kept until focus heals it
     const lasting = timer.phase === "focus" || timer.phase === "paused";
-    if (!cursor.bite(lasting)) {
+    const opening = peeked ? pick(SAYINGS.caught) : undefined;
+    if (cursor.bitten) {
+      cursor.bite(lasting); // nothing left to take (but a fun bite now sticks)
       if (opening) say(opening);
       return;
     }
     const flavour = cursor.flavour;
-    after(calmMotion() ? 900 : 3600, () => {
-      if (cursor.hintOnce()) {
-        toasts.show(
-          "Your cursor got bitten! 🍅 It grows back as you focus, or press “Patch me” 🩹 at the top.",
-          9000,
-        );
-      }
-    });
     if (mode === "home") pos = homeFeet();
     mode = "chomp";
     chewing = false;
     clearTimeout(timers.perch);
     if (calmMotion()) {
-      // Calm: one chomp, no flying piece or crumbs
+      // Calm: one chomp, no jaws, flying piece or crumbs
+      cursor.bite(lasting);
+      explain(peeked, 900);
       say(opening ?? FLAVOUR_REACTIONS[flavour]);
       return after(750, goHome);
     }
@@ -532,32 +533,43 @@
     const { fill, rim } = FLAVOURS[flavour];
     let flight = 0;
     const seen =
+      pointer.here &&
       pointer.x >= 0 &&
       pointer.y >= 0 &&
       pointer.x <= innerWidth &&
       pointer.y <= innerHeight;
     if (seen) {
-      // The piece starts exactly where it was on the cursor
-      const corner = { x: pointer.x - HOTSPOT.x, y: pointer.y - HOTSPOT.y };
+      // The jaws close on the whole cursor; only once they're shut does it
+      // lose the piece, which starts exactly where it was on the cursor
+      const at = { x: pointer.x, y: pointer.y };
+      const corner = { x: at.x - HOTSPOT.x, y: at.y - HOTSPOT.y };
       const start = {
         x: corner.x + PIECE_MIDDLE.x,
         y: corner.y + PIECE_MIDDLE.y,
       };
       const arc = jumpArc(start, mouth);
-      morsel = {
-        id: ++made,
-        at: corner,
-        path: flightPath(arc, arc.time),
-        ms: TEAR_MS + arc.time * 1000,
-        src: `data:image/svg+xml,${encodeURIComponent(pieceSvg(flavour))}`,
-      };
-      snap = { id: made, x: pointer.x, y: pointer.y };
-      jaws = { id: made, ...start };
-      sprinkle(start, 4, [fill, rim]);
-      flight = morsel.ms;
+      const id = ++made;
+      jaws = { id, ...start };
+      after(SHUT_MS, () => {
+        cursor.bite(lasting);
+        morsel = {
+          id,
+          at: corner,
+          path: flightPath(arc, arc.time),
+          ms: TEAR_MS - SHUT_MS + arc.time * 1000,
+          src: `data:image/svg+xml,${encodeURIComponent(pieceSvg(flavour))}`,
+        };
+        snap = { id, ...at };
+        sprinkle(start, 4, [fill, rim]);
+      });
+      flight = TEAR_MS + arc.time * 1000;
       after(TEAR_MS, () => (jaws = null));
-      after(900, () => (snap = null));
+      after(SHUT_MS + 900, () => (snap = null));
+    } else {
+      cursor.bite(lasting);
     }
+    // Once the piece is in its mouth: why, and how to get it back
+    explain(peeked, flight + 400);
     // In the mouth: a few chews, crumbs flying, then a word on the taste
     after(flight, () => {
       morsel = null;
@@ -576,6 +588,14 @@
       // A bite that's kept: a word on how to get it back
       if (lasting) after(1600, () => goHome(pick(SAYINGS.keep)));
       else after(900, goHome);
+    });
+  }
+
+  /** A toast after a bite, in `ms`: there long enough to read. */
+  function explain(peeked: boolean, ms: number): void {
+    after(ms, () => {
+      const text = biteToast(peeked, cursor.hintOnce());
+      if (text) toasts.show(text, 9000);
     });
   }
 
@@ -644,7 +664,9 @@
       x: event.clientX,
       y: event.clientY,
       safe: !!target?.closest?.("[data-safe-zone]"),
+      here: true,
     };
+    if (due) catchLater(SETTLE_MS); // caught peeking: it waits for a rest
     const now = performance.now();
     const resting = mode === "home" || mode === "perched";
     if (!resting || !playful || now < restUntil || !home) return;
@@ -899,19 +921,47 @@
     lastPhase = phase;
   });
 
+  /** The mouse left the page: off to the tab bar, or another window. */
+  function onpointerout(event: PointerEvent): void {
+    if (event.pointerType === "mouse" && !event.relatedTarget) {
+      pointer.here = false;
+    }
+  }
+
   // Back to the tab in the middle of focus: caught you! (Breaks are yours)
+  // It waits for the cursor to come back onto the page and rest, so the
+  // jaws close on it right where you're looking.
+  const SETTLE_MS = 350;
+  const WAIT_MS = 3000; // no cursor by then (a touch screen): a bite anyway
   let hiddenAt = 0;
+  let due = 0; // caught peeking: the bite comes by then at the latest
+
   function onvisibilitychange(): void {
     if (document.hidden) {
       hiddenAt = Date.now();
+      clearTimeout(timers.caught); // gone again before the bite: let it be
+      due = 0;
     } else if (
       settings.current.companion &&
       timer.phase === "focus" &&
       hiddenAt &&
       Date.now() - hiddenAt > 10_000
     ) {
-      bite(pick(SAYINGS.caught));
+      due = Date.now() + WAIT_MS;
+      catchLater(pointer.here ? SETTLE_MS : WAIT_MS);
     }
+  }
+
+  /** The bite for peeking, in `ms` (or sooner, once it's due). */
+  function catchLater(ms: number): void {
+    clearTimeout(timers.caught);
+    timers.caught = window.setTimeout(
+      () => {
+        due = 0;
+        if (settings.current.companion && timer.phase === "focus") bite(true);
+      },
+      Math.min(ms, due - Date.now()),
+    );
   }
 
   /** On touch screens there's no cursor: a tap gets a hello. */
@@ -921,7 +971,12 @@
   }
 </script>
 
-<svelte:window {onpointermove} onscroll={onmoved} onresize={onmoved} />
+<svelte:window
+  {onpointermove}
+  {onpointerout}
+  onscroll={onmoved}
+  onresize={onmoved}
+/>
 <svelte:document {onvisibilitychange} />
 
 {#if settings.current.companion}
@@ -982,7 +1037,7 @@
         use:fly={{
           path: m.path,
           ms: m.ms,
-          hold: TEAR_MS,
+          hold: TEAR_MS - SHUT_MS,
           spin: -260,
           grow: 1.6,
         }}

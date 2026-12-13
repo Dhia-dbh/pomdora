@@ -346,6 +346,19 @@ describe("eating", () => {
       true,
     );
   });
+
+  test("a bite for peeking always says why; the healing tip comes once", async () => {
+    const { BITE_TOASTS, biteToast } = await import("$lib/companion");
+    // Caught peeking: a toast every time, the tip folded into the first one
+    expect(biteToast(true, true)).toBe(BITE_TOASTS.peekedFirst);
+    expect(biteToast(true, false)).toBe(BITE_TOASTS.peeked);
+    for (const text of [BITE_TOASTS.peeked, BITE_TOASTS.peekedFirst]) {
+      expect(text).toMatch(/^Your cursor got bitten for peeking/);
+    }
+    // Any other bite: the tip the first time, then nothing
+    expect(biteToast(false, true)).toBe(BITE_TOASTS.hint);
+    expect(biteToast(false, false)).toBeNull();
+  });
 });
 
 describe("blown off balance", () => {

@@ -128,7 +128,7 @@ All sounds are generated in the browser with the Web Audio API: no files to down
 
 - The tomato in Pandora's box, as described in `STACK.md`. It gets more depth after v1.
 - **It bites the cursor** in two situations:
-  - **You come back to the tab during planned focus.** It pops out and chomps: "Caught you! 😄"
+  - **You come back to the tab during planned focus.** It waits for your cursor to rest on the page, then its jaws close on it and the piece flies into its mouth: "Caught you! 😄" Every time, a toast says why, long enough to read: _"Your cursor got bitten for peeking at other tabs during focus 🍅 Stay on your work and it grows back."_ The first bite ever also says how to patch it.
   - **The cursor comes too close, between sessions** (before the first one, or after a break ends). Pauses, breaks and the end of a session are yours: no chase there. The companion gives a goofy chase, hopping after the cursor. The **Start button is the safe zone**: if the cursor reaches it, the companion stops, cheers and goes home. If it catches the cursor first, it bites.
 - It bites only a whole cursor. When the cursor is already bitten, it licks its lips instead.
 - **Healing:** the cursor goes through 4 stages, from bitten to whole. It moves one stage at each quarter of the next focus session, and is whole when the session finishes. Resetting the session keeps the current stage.

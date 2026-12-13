@@ -71,6 +71,27 @@ export const SAYINGS = {
   ],
 };
 
+/** The toasts after a bite: they stay put, unlike a speech bubble. */
+export const BITE_TOASTS = {
+  // The first bite ever: how to get the cursor back
+  hint: "Your cursor got bitten! 🍅 It grows back as you focus, or press “Patch me” 🩹 at the top.",
+  // Back to the tab mid-focus: why, every time, in one line
+  peeked:
+    "Your cursor got bitten for peeking at other tabs during focus 🍅 Stay on your work and it grows back.",
+  // ...and the first time, with the hint folded in (one toast, not two)
+  peekedFirst:
+    "Your cursor got bitten for peeking at other tabs during focus 🍅 It grows back as you focus, or press “Patch me” 🩹 at the top.",
+};
+
+/**
+ * The toast after a bite, or null: why, every time you're caught peeking,
+ * and how it heals, the first time only (`first`).
+ */
+export function biteToast(peeked: boolean, first: boolean): string | null {
+  if (peeked) return first ? BITE_TOASTS.peekedFirst : BITE_TOASTS.peeked;
+  return first ? BITE_TOASTS.hint : null;
+}
+
 /** Moves `from` towards `to` by at most `step` px. */
 export function approach(
   from: { x: number; y: number },

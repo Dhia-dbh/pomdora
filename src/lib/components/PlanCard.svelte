@@ -63,8 +63,9 @@
   <!-- The chips already say the minutes: only what they don't -->
   <p class="mt-2.5 text-[0.85rem] leading-snug text-muted">
     {#if current.free}
-      Focus as long as you like, then take a break: it's a fifth of your focus,
-      at least 5 min.
+      Focus as long as you like, then take a break: it starts at a fifth of your
+      focus and grows through the day. A long break comes after 4 sessions, or 3
+      long ones.
     {:else}
       Long break after every {ordinal(current.longEvery)} session
     {/if}

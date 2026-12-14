@@ -3,11 +3,16 @@
   import { room } from "$lib/online/room.svelte";
   import { timer } from "$lib/timer.svelte";
   import { wallet } from "$lib/wallet.svelte";
+  import BreakChoice from "./BreakChoice.svelte";
   import Button from "./Button.svelte";
   import Coin from "./Coin.svelte";
   import StopButton from "./StopButton.svelte";
 </script>
 
+<!-- Free plan: the earned break can be adjusted before it starts -->
+{#if timer.free && timer.phase === "focus-done"}
+  <div class="mb-3"><BreakChoice /></div>
+{/if}
 <div class="flex flex-wrap items-center justify-center gap-3">
   <!-- The companion's chase stops here: it's the safe zone -->
   <Button

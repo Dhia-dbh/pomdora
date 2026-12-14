@@ -498,7 +498,10 @@ describe("Stopping", () => {
 });
 
 describe("The Free plan", () => {
-  beforeEach(() => plans.select("free"));
+  beforeEach(() => {
+    plans.select("free");
+    timer = new Timer(); // after the plan, with a fresh round (storage cleared)
+  });
 
   test("counts up from 00:00, and pauses don't count", () => {
     expect(timer.clockText).toBe("00:00");
@@ -524,10 +527,14 @@ describe("The Free plan", () => {
     expect(timer.clockText).toBe("1:15:00");
   });
 
-  test("taking a break ends focus and starts the break it earned", () => {
+  test("taking a break ends focus and offers the break it earned", () => {
     timer.startFocus();
     wait(60 * MINUTE);
     timer.takeBreak();
+    expect(timer.phase).toBe("focus-done");
+    expect(timer.ringing).toBe(false); // you asked for it: no alarm
+    expect(timer.primaryLabel).toBe("Start 12-min break");
+    timer.primaryAction();
     expect(timer.phase).toBe("break");
     expect(timer.breakMinutes).toBe(12); // a fifth of an hour
     expect(timer.remaining).toBe(12 * MINUTE);
@@ -545,6 +552,7 @@ describe("The Free plan", () => {
     timer.startFocus();
     wait(8 * MINUTE);
     timer.takeBreak();
+    timer.startBreak();
     expect(timer.breakMinutes).toBe(5);
   });
 
@@ -554,6 +562,7 @@ describe("The Free plan", () => {
     timer.pause();
     wait(10 * MINUTE);
     timer.takeBreak();
+    timer.startBreak();
     expect(timer.phase).toBe("break");
     expect(history.sessions.at(-1)?.workedMin).toBe(20);
 
@@ -576,16 +585,84 @@ describe("The Free plan", () => {
     expect(history.today.sessions).toBe(1);
   });
 
-  test("the 4th session earns a long break of at least 15 minutes", () => {
+  test("breaks grow with the focus done today, and the 4th is long", () => {
     const kinds: string[] = [];
     for (let i = 0; i < 4; i++) {
       timer.startFocus();
-      wait(30 * MINUTE);
+      wait(25 * MINUTE);
       timer.takeBreak();
       kinds.push(`${timer.breakKind} ${timer.breakMinutes}`);
+      timer.startBreak();
       wait(timer.breakMinutes * MINUTE);
     }
-    expect(kinds).toEqual(["short 6", "short 6", "short 6", "long 15"]);
+    // 20 % growing by 2.5 points an hour; then what keeps the round at 70 %
+    expect(kinds).toEqual(["short 5", "short 5", "short 6", "long 27"]);
+    expect(timer.cycleDone).toBe(0); // the long break ended the round
+  });
+
+  test("the long break can be swapped for a short one, and is offered again", () => {
+    for (let i = 0; i < 3; i++) {
+      timer.startFocus();
+      wait(25 * MINUTE);
+      timer.takeBreak();
+      timer.startBreak();
+      wait(timer.breakMinutes * MINUTE);
+    }
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.takeBreak();
+    expect(timer.primaryLabel).toBe("Start 27-min long break");
+    timer.chooseBreak("short");
+    expect(timer.primaryLabel).toBe("Start 6-min break");
+    timer.startBreak();
+    wait(6 * MINUTE);
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.takeBreak();
+    expect(timer.breakKind).toBe("long"); // still yours after the next one
+  });
+
+  test("three long sessions bring the long break early", () => {
+    for (let i = 0; i < 3; i++) {
+      timer.startFocus();
+      wait(40 * MINUTE);
+      timer.takeBreak();
+      if (i < 2) {
+        expect(timer.offer.long).toBeNull();
+        timer.startBreak();
+        wait(timer.breakMinutes * MINUTE);
+      }
+    }
+    expect(timer.offer.long).toBe(30);
+  });
+
+  test("the break can be adjusted by up to 5 minutes, never below 5", () => {
+    timer.startFocus();
+    wait(60 * MINUTE);
+    timer.takeBreak();
+    expect(timer.phase).toBe("focus-done");
+    expect(timer.breakMinutes).toBe(12);
+    for (let i = 0; i < 8; i++) timer.adjustBreak(1);
+    expect(timer.breakMinutes).toBe(17);
+    for (let i = 0; i < 20; i++) timer.adjustBreak(-1);
+    expect(timer.breakMinutes).toBe(7);
+    timer.startBreak();
+    timer.adjustBreak(1); // not once it's running
+    expect(timer.breakMinutes).toBe(7);
+  });
+
+  test("a skipped break counts only the time it took", () => {
+    timer.startFocus();
+    wait(60 * MINUTE);
+    timer.takeBreak();
+    timer.startBreak();
+    wait(4 * MINUTE);
+    timer.primaryAction(); // Skip break
+    expect(timer.round).toMatchObject({
+      sessions: 1,
+      focusMin: 60,
+      breakMin: 4,
+    });
   });
 
   test("no finish-early pass: there's no end to reach", () => {
@@ -600,6 +677,7 @@ describe("The Free plan", () => {
     timer.startFocus();
     wait(10 * MINUTE);
     timer.takeBreak();
+    timer.startBreak();
     expect(wallet.balance - before).toBe(2); // minute coins only
 
     wait(5 * MINUTE);
@@ -607,6 +685,7 @@ describe("The Free plan", () => {
     timer.startFocus();
     wait(30 * MINUTE);
     timer.takeBreak();
+    timer.startBreak();
     expect(wallet.balance - before).toBe(6 + 2 + 5); // + the day's first bonus
   });
 
@@ -615,11 +694,13 @@ describe("The Free plan", () => {
     timer.startFocus();
     wait(10 * MINUTE);
     timer.takeBreak();
+    timer.startBreak();
     expect(streak.todayCounts).toBe(false);
     wait(5 * MINUTE);
     timer.startFocus();
     wait(25 * MINUTE);
     timer.takeBreak();
+    timer.startBreak();
     expect(streak.todayCounts).toBe(true);
   });
 
@@ -627,6 +708,7 @@ describe("The Free plan", () => {
     timer.startFocus();
     wait(20 * 60 * MINUTE);
     timer.takeBreak();
+    timer.startBreak();
     expect(history.sessions.at(-1)?.workedMin).toBe(16 * 60);
   });
 });

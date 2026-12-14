@@ -533,6 +533,7 @@ describe("The Free plan", () => {
     timer.takeBreak();
     expect(timer.phase).toBe("focus-done");
     expect(timer.ringing).toBe(false); // you asked for it: no alarm
+    expect(timer.phaseLabel).toBe("Nice work");
     expect(timer.primaryLabel).toBe("Start 12-min break");
     timer.primaryAction();
     expect(timer.phase).toBe("break");

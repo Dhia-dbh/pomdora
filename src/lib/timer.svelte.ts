@@ -153,6 +153,8 @@ export class Timer {
     return Math.floor(this.elapsed / HOUR);
   }
   get phaseLabel(): string {
+    // Free: focus ended because you chose to, so nothing is "up"
+    if (this.free && this.phase === "focus-done") return "Nice work";
     return phaseLabel(this.phase, this.breakKind);
   }
   /** Where we are in the long-break cycle: 0 = no session done yet. */

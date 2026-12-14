@@ -2,6 +2,8 @@
 // timer.svelte.ts: the timer's state machine.
 // The app is always in exactly one phase. Instead of counting down,
 // it stores *when* the phase ends, so background tabs stay accurate.
+// On the Free plan, focus counts up instead: it stores when focus
+// started (moved on by pauses), and the break is earned from it.
 // ==========================================================
 import {
   BREAK_MESSAGES,
@@ -9,10 +11,11 @@ import {
   END_MESSAGES,
   phaseLabel,
 } from "./copy";
-import { PASS_FROM, PRICES } from "./coins";
+import { earnedBreak } from "./breaks";
+import { earnsFinishBonus, PASS_FROM, PRICES } from "./coins";
 import { dayKey } from "./dates";
-import { MINUTE, pick } from "./format";
-import { history, type Outcome } from "./history.svelte";
+import { formatElapsed, formatTime, MINUTE, pick } from "./format";
+import { history, type Outcome, type SessionRecord } from "./history.svelte";
 import { notify } from "./notify.svelte";
 import { persisted } from "./persisted.svelte";
 import { plans, type Plan } from "./plans.svelte";
@@ -51,6 +54,12 @@ export interface TimerState {
 /** While the alarm rings, it chimes again this often. */
 const CHIME_EVERY_MS = 2500;
 
+const HOUR = 60 * MINUTE;
+
+/** A free session longer than this is saved as this long (16 h, the
+ *  most the server accepts in a day): a timer left running overnight. */
+export const LONGEST_FREE_MIN = 16 * 60;
+
 /**
  * The long-break cycle counts today's finished sessions from `base`. After
  * a stop, a gap longer than the long break starts a fresh cycle.
@@ -80,6 +89,10 @@ export class Timer {
   #finishedEarlyAt: number | null = null; // minutes worked, with the pass
   #startedAt = 0; // when this focus session started
   #focusEndedAt = 0; // when its focus time ran out
+  // ===== The free timer =====
+  focusFrom = $state(0); // when focus would have started with no pauses
+  #workedMs = $state(0); // the focus done, once a free session ended
+  #earnedBreak = $state(0); // the break that session earned, in minutes
 
   /**
    * Set by a shared study room: decides whether, and when, a user's action
@@ -96,10 +109,29 @@ export class Timer {
   get sessionMinutes(): number {
     return this.plan.focus;
   }
-  /** The plan's break: the long one every `longEvery`-th session. */
+  /** True on the Free plan: focus counts up, and the break is earned. */
+  get free(): boolean {
+    return !!this.plan.free;
+  }
+  /** The plan's break: the long one every `longEvery`-th session. On the
+   *  Free plan, the break the session earned. */
   get breakMinutes(): number {
+    if (this.free) return this.#earnedBreak;
     const { shortBreak, longBreak } = this.plan;
     return this.breakKind === "long" ? longBreak : shortBreak;
+  }
+  /** Free plan: how long this session has focused so far (pauses don't count). */
+  get elapsed(): number {
+    if (!this.free) return 0;
+    if (this.phase === "focus") return Math.max(0, this.now - this.focusFrom);
+    if (this.phase === "paused") {
+      return Math.max(0, this.pausedAt - this.focusFrom);
+    }
+    return this.phase === "focus-done" ? this.#workedMs : 0;
+  }
+  /** Free plan: the hours completed, so the ring can start a new lap. */
+  get lap(): number {
+    return Math.floor(this.elapsed / HOUR);
   }
   get phaseLabel(): string {
     return phaseLabel(this.phase, this.breakKind);
@@ -116,11 +148,14 @@ export class Timer {
     return history.today.sessions - (day === dayKey() ? base : 0);
   }
   get workedMinutes(): number {
+    if (this.free) {
+      return Math.min(LONGEST_FREE_MIN, Math.floor(this.elapsed / MINUTE));
+    }
     return this.#finishedEarlyAt ?? this.sessionMinutes;
   }
   /** How much of the session is done, while it runs. */
   get sessionDone(): number {
-    if (this.phase !== "focus") return 0;
+    if (this.phase !== "focus" || this.free) return 0;
     return 1 - this.remaining / (this.sessionMinutes * MINUTE);
   }
   /** The finish-early pass can be used in the last 20 % of the session. */
@@ -144,14 +179,26 @@ export class Timer {
   }
   /** What the big clock shows. */
   get displayMs(): number {
+    if (this.free && this.phase !== "break") return this.elapsed;
     if (this.phase === "idle" || this.phase === "break-done") {
       return this.sessionMinutes * MINUTE;
     }
     return this.phase === "focus-done" ? 0 : this.remaining;
   }
-  /** How much of the phase is done: 0 = nothing, 1 = everything. */
+  /** The big clock, as text: time left, or on the Free plan time focused. */
+  get clockText(): string {
+    const counting = this.free && this.phase !== "break";
+    return counting
+      ? formatElapsed(this.displayMs)
+      : formatTime(this.displayMs);
+  }
+  /** How much of the phase is done: 0 = nothing, 1 = everything. On the
+   *  Free plan, focus sweeps the ring once an hour, like a minute hand. */
   get progress(): number {
     if (this.phase === "idle") return 0;
+    if (this.free && (this.phase === "focus" || this.phase === "paused")) {
+      return (this.elapsed % HOUR) / HOUR;
+    }
     if (this.phase === "focus-done" || this.phase === "break-done") return 1;
     const minutes =
       this.phase === "break" ? this.breakMinutes : this.sessionMinutes;
@@ -188,15 +235,18 @@ export class Timer {
       id: crypto.randomUUID(),
       start: this.#startedAt,
       end: outcome === "abandoned" ? now : this.#focusEndedAt,
-      plannedMin: this.sessionMinutes,
+      plannedMin: this.sessionMinutes, // 0 on the Free plan
       workedMin,
       pauses: this.pausesUsed,
       outcome,
     };
     history.add(record);
     streak.note(record);
+    // The day's first bonus goes to its first session that earns a bonus
+    const minimum = settings.current.streakMinimum;
+    const earns = (r: SessionRecord) => earnsFinishBonus(r, minimum);
     const firstFinished =
-      outcome !== "abandoned" && history.today.sessions === 1;
+      earns(record) && history.onDay(dayKey()).filter(earns).length === 1;
     wallet.onSession(record, firstFinished);
     wallet.onStreak(streak.length);
   }
@@ -220,7 +270,11 @@ export class Timer {
     this.#clearSession();
     this.phase = "focus";
     this.#startedAt = this.#clock();
-    this.endTime = this.#startedAt + this.sessionMinutes * MINUTE;
+    this.focusFrom = this.#startedAt;
+    // Free: no end time; the session ends when you take a break
+    this.endTime = this.free
+      ? Infinity
+      : this.#startedAt + this.sessionMinutes * MINUTE;
     this.message = fresh
       ? "A fresh start: a new round begins. 🌱"
       : "Focus. One thing at a time.";
@@ -230,7 +284,9 @@ export class Timer {
     if (this.isRunning || this.planOverride) return; // a room's plan rules
     plans.select(id);
     this.phase = "idle";
-    this.message = `${this.plan.name}: ${this.plan.focus} minutes it is. Press Start when you're ready.`;
+    this.message = this.free
+      ? "Free: focus as long as you like, then take the break you earned."
+      : `${this.plan.name}: ${this.plan.focus} minutes it is. Press Start when you're ready.`;
   }
 
   /** Freezes the clock until Resume: as often and as long as you need. */
@@ -245,7 +301,9 @@ export class Timer {
 
   resume(): void {
     if (this.phase !== "paused") return;
-    this.endTime = this.#clock() + this.remainingMs;
+    const now = this.#clock();
+    if (this.free) this.focusFrom += now - this.pausedAt;
+    this.endTime = now + this.remainingMs;
     this.phase = "focus";
     this.message = "Welcome back. Where were we?";
   }
@@ -261,14 +319,22 @@ export class Timer {
   }
 
   #reset(): void {
-    if (this.phase === "focus" || this.phase === "paused") {
+    const stoppedFree =
+      this.free && (this.phase === "focus" || this.phase === "paused");
+    if (stoppedFree) {
+      // On the Free plan every stop finishes the session: no target missed
+      this.#endFreeFocus();
+      this.#saveSession("full");
+    } else if (this.phase === "focus" || this.phase === "paused") {
       this.#saveSession("abandoned");
     } else if (this.phase === "focus-done") {
       this.#saveSession(this.#outcome); // finished, just no break
     }
     this.#clearSession();
     this.phase = "idle";
-    this.message = "Stopped. A full session is ready when you are.";
+    this.message = stoppedFree
+      ? "Stopped. Every minute counted. 🌱"
+      : "Stopped. A full session is ready when you are.";
     cycle.current = { ...cycle.current, stoppedAt: this.#clock() };
   }
 
@@ -292,10 +358,39 @@ export class Timer {
 
   finishFocus(): void {
     this.#focusEndedAt = this.endTime;
-    this.breakKind =
-      (this.#cycleSessions + 1) % this.plan.longEvery === 0 ? "long" : "short";
+    this.breakKind = this.#nextBreakKind;
     this.phase = "focus-done";
     this.message = pick(END_MESSAGES);
+  }
+
+  /** Free plan: freezes the focus done, and the break it earned. */
+  #endFreeFocus(): void {
+    this.#workedMs = this.elapsed;
+    this.endTime = this.#focusEndedAt = this.#clock();
+    this.#earnedBreak = earnedBreak(this.workedMinutes, this.#nextBreakKind);
+  }
+
+  get #nextBreakKind(): BreakKind {
+    return (this.#cycleSessions + 1) % this.plan.longEvery === 0
+      ? "long"
+      : "short";
+  }
+
+  /**
+   * Free plan: ends focus now and starts the break it earned. Focus
+   * counted so far is the session; there's no target to miss.
+   */
+  takeBreak(): void {
+    if (!this.free || (this.phase !== "focus" && this.phase !== "paused")) {
+      return;
+    }
+    this.stopAlarm();
+    this.#endFreeFocus();
+    this.finishFocus();
+    const worked = this.workedMinutes;
+    this.startBreak();
+    const kind = this.breakKind === "long" ? "long break" : "break";
+    this.message = `${worked} min of focus earned a ${this.breakMinutes}-min ${kind}. Enjoy it! ☕`;
   }
 
   startBreak(): void {

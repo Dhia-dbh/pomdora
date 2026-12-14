@@ -40,7 +40,8 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 ## 1. Focus plans and long breaks
 
 - A **plan** is a focus length, a short break, a long break, and how many sessions come before the long break.
-- Two built-in plans:
+- Three built-in plans:
+  - **Free (the default):** no set length. Focus counts up (the ring sweeps once an hour), and you press **Take a break** (or <kbd>B</kbd>) when you want one. The break is earned: a fifth of the session, at least 5 min; every 4th session's break is a long one, at least 15 min. Every end counts as a finished session; the finish bonus and the streak need at least the streak minimum. Study rooms keep fixed plans (a room made from Free uses Classic). The full design, still being built, is in Linear ASF-71.
   - **Classic:** 25 min focus, 5 min break, 15 min long break, every 4th session
   - **Deep:** 50 min focus, 10 min break, 30 min long break, every 4th session
 - **Custom plans:** you can add your own combinations (focus 15–90 min in steps of 5, short break 3–30, long break 10–60, long break every 2–8 sessions), rename them and delete them.
@@ -163,13 +164,13 @@ Coins are spinning gold coins. Earning one plays a little coin flip and sound.
 
 **Spending**
 
-| Item                | Price                                       | Rule                                                                                                                                            |
-| ------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Streak freeze       | 40                                          | Hold at most 2                                                                                                                                  |
-| Finish-early pass   | 15                                          | Only in the last 20% of the planned session. Counts as a finished session, including for the streak. Only the time actually worked is recorded. |
-| Cursor flavour      | 50–150                                      | Golden: 300                                                                                                                                     |
-| Premium theme       | 150–250                                     |                                                                                                                                                 |
-| Companion cosmetics | 80–150 (hats, scarves), 200–400 (box skins) |                                                                                                                                                 |
+| Item                | Price                                       | Rule                                                                                                                                                                   |
+| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Streak freeze       | 40                                          | Hold at most 2                                                                                                                                                         |
+| Finish-early pass   | 15                                          | Plans only (not Free). Only in the last 20% of the planned session. Counts as a finished session, including for the streak. Only the time actually worked is recorded. |
+| Cursor flavour      | 50–150                                      | Golden: 300                                                                                                                                                            |
+| Premium theme       | 150–250                                     |                                                                                                                                                                        |
+| Companion cosmetics | 80–150 (hats, scarves), 200–400 (box skins) |                                                                                                                                                                        |
 
 - A freeze costs about one good day of work. A cosmetic costs about 3 days to 2 weeks.
 

@@ -6,7 +6,7 @@
 // ==========================================================
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { toasts } from "../notify.svelte";
-import { plans } from "../plans.svelte";
+import { BUILT_IN_PLANS, plans } from "../plans.svelte";
 import { settings } from "../settings.svelte";
 import { timer } from "../timer.svelte";
 import { account } from "./account.svelte";
@@ -18,6 +18,9 @@ import {
   type RoomRow,
   type Status,
 } from "./rooms";
+
+/** A room shares one countdown: a room made from Free gets Classic. */
+const CLASSIC = BUILT_IN_PLANS.find((p) => p.id === "classic")!;
 
 export interface Member {
   id: string;
@@ -59,7 +62,8 @@ class Room {
   }
 
   async create(name: string, mode: RoomMode): Promise<string> {
-    const { focus, shortBreak, longBreak, longEvery } = plans.current;
+    const base = plans.current.free ? CLASSIC : plans.current;
+    const { focus, shortBreak, longBreak, longEvery } = base;
     const sb = await supabase();
     const { data, error } = await sb.rpc("create_room", {
       name,

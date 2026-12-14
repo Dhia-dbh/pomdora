@@ -6,6 +6,7 @@ import { dayKey } from "./dates";
 import type { SessionRecord } from "./history.svelte";
 import { notify } from "./notify.svelte";
 import { persisted } from "./persisted.svelte";
+import { settings } from "./settings.svelte";
 
 interface Purse {
   balance: number;
@@ -50,6 +51,7 @@ class Wallet {
     const { focus, bonus } = sessionCoins(record, {
       focusCoins: counted,
       firstFinished,
+      bonusMinimum: settings.current.streakMinimum,
     });
     purse.current = {
       ...purse.current,

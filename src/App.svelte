@@ -18,7 +18,6 @@
   import TodayCard from "$lib/components/TodayCard.svelte";
   import WeekStrip from "$lib/components/WeekStrip.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
-  import { formatTime } from "$lib/format";
   import { shouldAskName } from "$lib/companion";
   import { cursor } from "$lib/cursor.svelte";
   import { history } from "$lib/history.svelte";
@@ -122,7 +121,7 @@
 
   const title = $derived(
     timer.isRunning
-      ? `${formatTime(timer.remaining)} · ${timer.phaseLabel} | Pomdora`
+      ? `${timer.clockText} · ${timer.phaseLabel} | Pomdora`
       : "Pomdora",
   );
 
@@ -164,6 +163,8 @@
     if (event.code === "Space") {
       event.preventDefault(); // no page scroll, no click on the focused button
       timer.primaryAction();
+    } else if (key === "b") {
+      timer.takeBreak(); // Free plan: end focus, start the earned break
     } else if (key === "r" && timer.isRunning) {
       stopHold.begin(); // held for 3 s, it stops the session
     }

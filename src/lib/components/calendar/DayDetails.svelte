@@ -44,7 +44,9 @@
             {formatClock(r.start)} – {formatClock(r.end)}
           </span>
           <span class="text-muted">
-            · {r.workedMin} min of a {r.plannedMin}-min plan{r.pauses
+            · {r.plannedMin
+              ? `${r.workedMin} min of a ${r.plannedMin}-min plan`
+              : `${r.workedMin} min, free timer`}{r.pauses
               ? ` · ${r.pauses} pause${r.pauses > 1 ? "s" : ""}`
               : ""}{OUTCOMES[r.outcome]}
           </span>

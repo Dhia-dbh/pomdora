@@ -256,6 +256,7 @@ describe("Alarm and automatic settings", () => {
 describe("Streak", () => {
   test("a finished session of the streak minimum counts for today", () => {
     localStorage.clear();
+    plans.select("classic"); // clearing storage went back to Free
     settings.current = { ...DEFAULT_SETTINGS, streakMinimum: 25 };
     const before = streak.length;
     timer.startFocus();
@@ -493,5 +494,139 @@ describe("Stopping", () => {
     timer.startFocus();
     wait(25 * MINUTE);
     expect(timer.breakKind).toBe("long"); // the 4th of the round
+  });
+});
+
+describe("The Free plan", () => {
+  beforeEach(() => plans.select("free"));
+
+  test("counts up from 00:00, and pauses don't count", () => {
+    expect(timer.clockText).toBe("00:00");
+    timer.primaryAction(); // Start
+    wait(10 * MINUTE + 5000);
+    expect(timer.clockText).toBe("10:05");
+    timer.primaryAction(); // Pause
+    wait(30 * MINUTE);
+    expect(timer.clockText).toBe("10:05");
+    timer.primaryAction(); // Resume
+    wait(5 * MINUTE);
+    expect(timer.workedMinutes).toBe(15);
+    expect(timer.phase).toBe("focus"); // never ends by itself
+  });
+
+  test("the ring sweeps once an hour, and hours show on the clock", () => {
+    timer.startFocus();
+    wait(15 * MINUTE);
+    expect(timer.progress).toBeCloseTo(0.25);
+    wait(60 * MINUTE);
+    expect(timer.lap).toBe(1);
+    expect(timer.progress).toBeCloseTo(0.25); // a new lap
+    expect(timer.clockText).toBe("1:15:00");
+  });
+
+  test("taking a break ends focus and starts the break it earned", () => {
+    timer.startFocus();
+    wait(60 * MINUTE);
+    timer.takeBreak();
+    expect(timer.phase).toBe("break");
+    expect(timer.breakMinutes).toBe(12); // a fifth of an hour
+    expect(timer.remaining).toBe(12 * MINUTE);
+    expect(history.sessions.at(-1)).toMatchObject({
+      plannedMin: 0,
+      workedMin: 60,
+      outcome: "full",
+    });
+    wait(12 * MINUTE);
+    expect(timer.phase).toBe("break-done");
+    expect(timer.clockText).toBe("00:00"); // ready to count again
+  });
+
+  test("a short session still gets a 5-minute break", () => {
+    timer.startFocus();
+    wait(8 * MINUTE);
+    timer.takeBreak();
+    expect(timer.breakMinutes).toBe(5);
+  });
+
+  test("taking a break works while paused, and only on the Free plan", () => {
+    timer.startFocus();
+    wait(20 * MINUTE);
+    timer.pause();
+    wait(10 * MINUTE);
+    timer.takeBreak();
+    expect(timer.phase).toBe("break");
+    expect(history.sessions.at(-1)?.workedMin).toBe(20);
+
+    plans.select("classic");
+    const fixed = new Timer();
+    fixed.startFocus();
+    fixed.takeBreak();
+    expect(fixed.phase).toBe("focus");
+  });
+
+  test("stopping counts as a finished session", () => {
+    timer.startFocus();
+    wait(30 * MINUTE);
+    timer.reset();
+    expect(timer.phase).toBe("idle");
+    expect(history.sessions.at(-1)).toMatchObject({
+      workedMin: 30,
+      outcome: "full",
+    });
+    expect(history.today.sessions).toBe(1);
+  });
+
+  test("the 4th session earns a long break of at least 15 minutes", () => {
+    const kinds: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      timer.startFocus();
+      wait(30 * MINUTE);
+      timer.takeBreak();
+      kinds.push(`${timer.breakKind} ${timer.breakMinutes}`);
+      wait(timer.breakMinutes * MINUTE);
+    }
+    expect(kinds).toEqual(["short 6", "short 6", "short 6", "long 15"]);
+  });
+
+  test("no finish-early pass: there's no end to reach", () => {
+    timer.startFocus();
+    wait(80 * MINUTE);
+    expect(timer.canFinishEarly).toBe(false);
+  });
+
+  test("the finish bonus needs the streak minimum", () => {
+    settings.current = { ...DEFAULT_SETTINGS, streakMinimum: 25 };
+    let before = wallet.balance;
+    timer.startFocus();
+    wait(10 * MINUTE);
+    timer.takeBreak();
+    expect(wallet.balance - before).toBe(2); // minute coins only
+
+    wait(5 * MINUTE);
+    before = wallet.balance;
+    timer.startFocus();
+    wait(30 * MINUTE);
+    timer.takeBreak();
+    expect(wallet.balance - before).toBe(6 + 2 + 5); // + the day's first bonus
+  });
+
+  test("a long session keeps the streak, a short one doesn't", () => {
+    settings.current = { ...DEFAULT_SETTINGS, streakMinimum: 25 };
+    timer.startFocus();
+    wait(10 * MINUTE);
+    timer.takeBreak();
+    expect(streak.todayCounts).toBe(false);
+    wait(5 * MINUTE);
+    timer.startFocus();
+    wait(25 * MINUTE);
+    timer.takeBreak();
+    expect(streak.todayCounts).toBe(true);
+  });
+
+  test("a timer left running overnight is saved as 16 hours at most", () => {
+    timer.startFocus();
+    wait(20 * 60 * MINUTE);
+    timer.takeBreak();
+    expect(history.sessions.at(-1)?.workedMin).toBe(16 * 60);
   });
 });

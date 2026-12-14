@@ -8,8 +8,10 @@
   /** A price, and (when it's out of reach) the focus time still needed. */
   let { price }: { price: number } = $props();
 
+  // Free sessions have no set length: count in sessions of 25 min, the
+  // shortest that earns the finish bonus by default
   const minutes = $derived(
-    focusToEarn(price - wallet.balance, timer.sessionMinutes),
+    focusToEarn(price - wallet.balance, timer.free ? 25 : timer.sessionMinutes),
   );
 </script>
 

@@ -1,6 +1,6 @@
 // ==========================================================
 // plans.svelte.ts: focus plans (focus length, breaks, long-break rhythm).
-// Two are built in; users can add their own.
+// Three are built in (Free, the default, counts up); users can add their own.
 // ==========================================================
 import { persisted } from "./persisted.svelte";
 
@@ -11,9 +11,19 @@ export interface Plan {
   shortBreak: number;
   longBreak: number;
   longEvery: number; // a long break after every Nth session
+  free?: boolean; // counts up: focus as long as you like, earn the break
 }
 
 export const BUILT_IN_PLANS: readonly Plan[] = [
+  {
+    id: "free",
+    name: "Free",
+    focus: 0, // no set length: the timer counts up
+    shortBreak: 5, // the shortest break; the real one is earned (breaks.ts)
+    longBreak: 15,
+    longEvery: 4,
+    free: true,
+  },
   {
     id: "classic",
     name: "Classic",
@@ -55,7 +65,7 @@ export function draftPlan(focus = 30): Omit<Plan, "id"> {
 }
 
 const custom = persisted<Plan[]>("pomdora:plans", []);
-const selected = persisted("pomdora:plan", "classic");
+const selected = persisted("pomdora:plan", "free");
 
 class Plans {
   get all(): Plan[] {
@@ -66,7 +76,7 @@ class Plans {
     return custom.current;
   }
 
-  /** The chosen plan (Classic if it was deleted). */
+  /** The chosen plan (Free if it was deleted). */
   get current(): Plan {
     return this.all.find((p) => p.id === selected.current) ?? BUILT_IN_PLANS[0];
   }
@@ -102,4 +112,12 @@ try {
   else if (old && old !== 25) plans.add(draftPlan(old));
 } catch {
   // storage blocked: start with Classic
+}
+
+// Free became the default: everyone is moved to it once. Their own plans
+// stay, one click away.
+const movedToFree = persisted("pomdora:moved-to-free", false);
+if (!movedToFree.current) {
+  plans.select("free");
+  movedToFree.current = true;
 }

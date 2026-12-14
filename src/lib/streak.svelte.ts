@@ -22,9 +22,13 @@ const saved = persisted<StreakState>("pomdora:streak", {
 });
 const checkedOn = persisted("pomdora:streak-checked", "");
 
-/** A session keeps the streak when it was finished and long enough. */
+/**
+ * A session keeps the streak when it was finished and long enough: its
+ * plan's length, or for a free session (no plan length) the time worked.
+ */
 export function keepsStreak(record: SessionRecord, minimum: number): boolean {
-  return record.outcome !== "abandoned" && record.plannedMin >= minimum;
+  const length = record.plannedMin || record.workedMin;
+  return record.outcome !== "abandoned" && length >= minimum;
 }
 
 class Streak {

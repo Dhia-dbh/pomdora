@@ -20,6 +20,12 @@
   >
     {timer.primaryLabel}
   </Button>
+  <!-- Free plan: focus ends when you want it to -->
+  {#if timer.free && (timer.phase === "focus" || timer.phase === "paused")}
+    <Button variant="quiet" onclick={() => timer.takeBreak()}>
+      Take a break
+    </Button>
+  {/if}
   <!-- Hold to stop: a small button, so it never competes with Start -->
   {#if timer.isRunning}
     <StopButton />

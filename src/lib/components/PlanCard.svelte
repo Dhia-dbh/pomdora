@@ -41,7 +41,9 @@
       <button
         type="button"
         class="flex cursor-pointer items-baseline gap-1.5 rounded-full border-[1.5px] border-line px-3 py-1.5 focus-ring enabled:hover:border-focus disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:border-focus aria-pressed:bg-focus aria-pressed:text-on-color"
-        aria-label="{plan.name}: {plan.focus} min focus, {plan.shortBreak} min break, {plan.longBreak} min long break"
+        aria-label={plan.free
+          ? `${plan.name}: focus as long as you like, breaks grow with your focus`
+          : `${plan.name}: ${plan.focus} min focus, ${plan.shortBreak} min break, ${plan.longBreak} min long break`}
         aria-pressed={selected}
         disabled={locked && !selected}
         onclick={() => timer.setPlan(plan.id)}
@@ -50,7 +52,9 @@
           {plan.name}
         </span>
         <span class="text-[0.78rem] font-semibold tabular-nums opacity-80">
-          {plan.focus}·{plan.shortBreak}·{plan.longBreak}
+          {plan.free
+            ? "count up"
+            : `${plan.focus}·${plan.shortBreak}·${plan.longBreak}`}
         </span>
       </button>
     {/each}
@@ -58,7 +62,12 @@
 
   <!-- The chips already say the minutes: only what they don't -->
   <p class="mt-2.5 text-[0.85rem] leading-snug text-muted">
-    Long break after every {ordinal(current.longEvery)} session
+    {#if current.free}
+      Focus as long as you like, then take a break: it's a fifth of your focus,
+      at least 5 min.
+    {:else}
+      Long break after every {ordinal(current.longEvery)} session
+    {/if}
   </p>
   <div class="mt-2 flex gap-4">
     <button

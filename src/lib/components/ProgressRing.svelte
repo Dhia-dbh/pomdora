@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatTime } from "$lib/format";
+  import { formatMinutes, formatTime } from "$lib/format";
   import { timer } from "$lib/timer.svelte";
   import AlarmBells from "./AlarmBells.svelte";
   import Companion from "./Companion.svelte";
@@ -21,6 +21,12 @@
     if (timer.phase === "focus-done") {
       return `You worked ${timer.workedMinutes} min`;
     }
+    if (timer.free && timer.phase === "idle") {
+      return "Counts up · break when you like";
+    }
+    if (timer.free && timer.phase === "focus" && timer.lap > 0) {
+      return `${formatMinutes(timer.workedMinutes)} of focus`;
+    }
     return "";
   });
 </script>
@@ -34,18 +40,22 @@
     aria-hidden="true"
   >
     <circle class="stroke-track" cx="100" cy="100" r={RADIUS} />
-    <circle
-      class={[
-        timer.phase === "paused" ? "stroke-ice" : "stroke-accent",
-        ready && "[transition:stroke-dashoffset_0.3s_linear,stroke_0.4s_ease]",
-      ]}
-      cx="100"
-      cy="100"
-      r={RADIUS}
-      stroke-linecap="round"
-      style:stroke-dasharray={LENGTH}
-      style:stroke-dashoffset={LENGTH * (1 - timer.progress)}
-    />
+    <!-- Free plan: a new lap each hour starts empty, without sweeping back -->
+    {#key timer.lap}
+      <circle
+        class={[
+          timer.phase === "paused" ? "stroke-ice" : "stroke-accent",
+          ready &&
+            "[transition:stroke-dashoffset_0.3s_linear,stroke_0.4s_ease]",
+        ]}
+        cx="100"
+        cy="100"
+        r={RADIUS}
+        stroke-linecap="round"
+        style:stroke-dasharray={LENGTH}
+        style:stroke-dashoffset={LENGTH * (1 - timer.progress)}
+      />
+    {/key}
   </svg>
   <!-- The ring's outer edge: the companion can stand on top of it -->
   <div
@@ -63,11 +73,17 @@
     >
       {timer.phaseLabel}
     </h1>
+    <!-- Smaller once the free timer shows hours ("1:14:35"), so it fits -->
     <p
-      class="text-[calc(var(--ring)*0.235)] leading-none font-extrabold tracking-[-0.02em] tabular-nums"
+      class={[
+        "leading-none font-extrabold tracking-[-0.02em] tabular-nums",
+        timer.clockText.length > 5
+          ? "text-[calc(var(--ring)*0.17)]"
+          : "text-[calc(var(--ring)*0.235)]",
+      ]}
       role="timer"
     >
-      <Odometer text={formatTime(timer.displayMs)} />
+      <Odometer text={timer.clockText} />
     </p>
     <p
       class="mt-[0.5em] min-h-[1.5em] text-[max(0.78rem,calc(var(--ring)*0.043))] text-muted"

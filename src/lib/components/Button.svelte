@@ -3,7 +3,7 @@
   import { float } from "$lib/motion/water";
 
   type Props = HTMLButtonAttributes & {
-    variant?: "primary" | "quiet" | "gold";
+    variant?: "primary" | "quiet" | "gold" | "ice";
     size?: "md" | "sm";
   };
 
@@ -14,6 +14,8 @@
     quiet:
       "border-[1.5px] border-line text-muted hover:border-muted hover:text-fg",
     gold: "border-[1.5px] border-gold text-gold enabled:hover:bg-gold/14",
+    // Frozen over, like the clock when it's paused: ice with a frosty shine
+    ice: "bg-ice bg-[linear-gradient(140deg,rgb(255_255_255/0.45),rgb(255_255_255/0)_45%,rgb(255_255_255/0.12)_70%,rgb(255_255_255/0)_80%)] text-on-color shadow-[inset_0_1px_0_rgb(255_255_255/0.55),inset_0_-2px_0_rgb(0_0_0/0.08)]",
   };
   const sizes = {
     md: "min-h-12 px-[1.6rem]",

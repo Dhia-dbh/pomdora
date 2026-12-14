@@ -32,6 +32,10 @@ export const DEFAULT_SETTINGS = {
   // Desktop notifications, one switch each (see DESKTOP_NOTICES)
   notify: { "focus-end": true, "break-end": true, overboard: true },
   notifyOffered: false, // the "only these notifications" card was answered
+  // Somewhere quiet (a library, a muted device): notifications instead of
+  // sound, also when the window is just behind another one
+  quietMode: false,
+  quietAsked: { times: 0, lastAt: 0, done: false }, // "Somewhere quiet?"
   motion: "system" as Motion,
   layout: "rail" as Layout, // where the sidebar lives
   cursor: "classic" as Flavour,
@@ -56,6 +60,7 @@ export function readSettings(raw: string): Settings {
     ...saved,
     notify: { ...DEFAULT_SETTINGS.notify, ...saved.notify },
     overboard: { ...DEFAULT_SETTINGS.overboard, ...saved.overboard },
+    quietAsked: { ...DEFAULT_SETTINGS.quietAsked, ...saved.quietAsked },
     free: tidyOptions({ ...DEFAULT_SETTINGS.free, ...saved.free }),
   };
 }

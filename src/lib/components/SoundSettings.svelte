@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BLOCKED_HELP, desktop, quiet } from "$lib/notify.svelte";
   import { settings } from "$lib/settings.svelte";
   import {
     ALARMS,
@@ -8,6 +9,7 @@
     type AlarmSound,
     type AmbientSound,
   } from "$lib/sound";
+  import Button from "./Button.svelte";
   import Slider from "./Slider.svelte";
   import Switch from "./Switch.svelte";
 
@@ -58,6 +60,20 @@
   bind:value={s.alarmVolume}
   onchange={() => chime("focus-end")}
 />
+<!-- Sound off: offer notifications instead, kindly -->
+{#if s.alarmVolume === 0 && !s.quietMode}
+  <div class="mt-1 rounded-[12px] bg-ice/15 p-3 text-[0.9rem]">
+    <p>
+      Studying somewhere quiet? Pomdora can show a small note on your screen
+      instead, so you still know when to take a break.
+    </p>
+    <div class="mt-2">
+      <Button size="sm" onclick={() => quiet.yes()}>Use notifications</Button>
+    </div>
+  </div>
+{:else if s.alarmVolume === 0 && desktop.permission === "denied"}
+  <p class="mt-1 text-[0.86rem] text-muted">{BLOCKED_HELP}</p>
+{/if}
 
 <p class="pt-3 pb-2 font-semibold">Background sound while you focus</p>
 <div

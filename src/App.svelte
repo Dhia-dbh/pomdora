@@ -10,6 +10,7 @@
   import NicknamePrompt from "$lib/components/NicknamePrompt.svelte";
   import NotifyOffer from "$lib/components/NotifyOffer.svelte";
   import OverboardPrompt from "$lib/components/OverboardPrompt.svelte";
+  import QuietOffer from "$lib/components/QuietOffer.svelte";
   import Panels from "$lib/components/Panels.svelte";
   import RoomBar from "$lib/components/online/RoomBar.svelte";
   import VotePrompt from "$lib/components/online/VotePrompt.svelte";
@@ -24,7 +25,7 @@
   import { history } from "$lib/history.svelte";
   import { account } from "$lib/online/account.svelte";
   import { room } from "$lib/online/room.svelte";
-  import { desktop, toasts } from "$lib/notify.svelte";
+  import { desktop, quiet, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { stopHold } from "$lib/stop.svelte";
   import { streak } from "$lib/streak.svelte";
@@ -120,10 +121,34 @@
     document.documentElement.style.setProperty("--accent", accent);
   });
 
+  // Quiet places: "Somewhere quiet?" at a calm moment, a break, and never
+  // while focusing
+  $effect(() => {
+    if (timer.phase === "break" && !desktop.shouldOffer && quiet.mayAsk) {
+      quiet.ask();
+    } else if (timer.phase === "focus" && quiet.asking) {
+      quiet.asking = false;
+    }
+  });
+
+  let windowFocused = $state(document.hasFocus());
+
+  // In quiet mode, with the window behind another one, the tab's title
+  // blinks when something needs you
+  const nudge = $derived(
+    settings.current.quietMode &&
+      !windowFocused &&
+      (timer.ringing ||
+        timer.phase === "focus-done" ||
+        timer.phase === "break-done"),
+  );
+
   const title = $derived(
-    timer.isRunning
-      ? `${timer.clockText} · ${timer.phaseLabel} | Pomdora`
-      : "Pomdora",
+    nudge && Math.floor(timer.now / 1000) % 2 === 0
+      ? `🔔 ${timer.ringReason === "overboard" ? "Time for a break?" : timer.phaseLabel} | Pomdora`
+      : timer.isRunning
+        ? `${timer.clockText} · ${timer.phaseLabel} | Pomdora`
+        : "Pomdora",
   );
 
   // ===== Keyboard: Space = the big button, hold R = stop =====
@@ -176,7 +201,14 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onkeyup} {onpointerdown} {onmousedown} />
+<svelte:window
+  {onkeydown}
+  {onkeyup}
+  {onpointerdown}
+  {onmousedown}
+  onfocus={() => (windowFocused = true)}
+  onblur={() => (windowFocused = false)}
+/>
 <svelte:head><title>{title}</title></svelte:head>
 
 <!-- The first screen holds the whole app; scrolling only reveals the
@@ -239,6 +271,8 @@
 <!-- Offered once, when the first session is running -->
 {#if timer.phase === "focus" && desktop.shouldOffer}
   <NotifyOffer />
+{:else if quiet.asking}
+  <QuietOffer />
 {/if}
 <Toaster />
 <VotePrompt />

@@ -59,20 +59,98 @@ export const desktop = {
   },
 };
 
+/** "Somewhere quiet?" is asked this many times at most... */
+export const QUIET_ASK_TIMES = 3;
+/** ...and not again for this long after "Not now". */
+export const QUIET_ASK_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * Quiet places: a browser can't tell when the computer is muted, so
+ * Pomdora asks, kindly and rarely, whether to use notifications instead
+ * of sound.
+ */
+class Quiet {
+  /** The "Somewhere quiet?" card is showing. */
+  asking = $state(false);
+  /** It was already shown in this visit. */
+  #askedThisVisit = false;
+
+  /** True when the card may be shown now (the caller picks a calm moment). */
+  get mayAsk(): boolean {
+    const s = settings.current;
+    const { times, lastAt, done } = s.quietAsked;
+    return (
+      !s.quietMode &&
+      !done &&
+      !this.#askedThisVisit &&
+      desktop.permission !== "unsupported" &&
+      times < QUIET_ASK_TIMES &&
+      Date.now() - lastAt > QUIET_ASK_AFTER_MS
+    );
+  }
+
+  ask(): void {
+    this.#askedThisVisit = true;
+    this.asking = true;
+  }
+
+  /** "Yes": notifications instead of sound (the browser asks if needed). */
+  async yes(): Promise<void> {
+    const s = settings.current;
+    s.quietMode = true;
+    s.quietAsked = { ...s.quietAsked, done: true };
+    this.asking = false;
+    if (desktop.permission === "default") await desktop.allow();
+    if (desktop.permission === "denied") {
+      toasts.show(BLOCKED_HELP, 9000);
+    }
+  }
+
+  /** "No, I can hear the alarm": never asked again. */
+  no(): void {
+    const s = settings.current;
+    s.quietAsked = { ...s.quietAsked, done: true };
+    this.asking = false;
+  }
+
+  /** "Not now": asked again in a few days, a few times at most. */
+  later(): void {
+    const s = settings.current;
+    s.quietAsked = {
+      ...s.quietAsked,
+      times: s.quietAsked.times + 1,
+      lastAt: Date.now(),
+    };
+    this.asking = false;
+  }
+}
+
+export const quiet = new Quiet();
+
+/** How to allow notifications again, once the browser blocks them. */
+export const BLOCKED_HELP =
+  "Notifications are blocked for Pomdora. To allow them, click the icon left of the address bar, then allow notifications.";
+
 /**
  * Tells the user something: always as a toast, and also on the desktop
  * when it's one of the promised moments, it's switched on, and the tab
- * is hidden.
+ * is hidden (in quiet mode: or the window isn't in front, and silently).
  */
 export function notify(text: string, kind?: DesktopNotice): void {
   toasts.show(text);
+  const { quietMode } = settings.current;
+  const away = document.hidden || (quietMode && !document.hasFocus());
   if (
     kind &&
     settings.current.notify[kind] &&
     desktop.permission === "granted" &&
-    document.hidden
+    away
   ) {
-    const n = new Notification("Pomdora", { body: text, tag: kind });
+    const n = new Notification("Pomdora", {
+      body: text,
+      tag: kind,
+      silent: quietMode, // somewhere quiet: no sound from the system either
+    });
     n.onclick = () => window.focus();
   }
 }

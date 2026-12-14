@@ -22,7 +22,13 @@ import {
 } from "./breaks";
 import { earnsFinishBonus, PASS_FROM, PRICES } from "./coins";
 import { dayKey } from "./dates";
-import { formatElapsed, formatTime, MINUTE, pick } from "./format";
+import {
+  formatElapsed,
+  formatMinutes,
+  formatTime,
+  MINUTE,
+  pick,
+} from "./format";
 import { history, type Outcome, type SessionRecord } from "./history.svelte";
 import { notify } from "./notify.svelte";
 import { persisted } from "./persisted.svelte";
@@ -97,8 +103,14 @@ export class Timer {
   pausesUsed = $state(0);
   breakKind = $state<BreakKind>("short");
   ringing = $state(false); // the alarm is going off
+  /** Why it rings: a phase ended, or a free session ran past the reminder. */
+  ringReason = $state<"end" | "overboard">("end");
+  /** Free plan: the "remind me if I go overboard" question is showing. */
+  asking = $state(false);
+  #reminded = false; // this session's overboard reminder has rung
   #ringKind: AlarmKind = "focus-end";
   #ringUntil = 0; // when the alarm stops by itself
+  #chimesLeft = Infinity; // for a ring of a set number of chimes
   #nextChime = 0;
   #finishedEarlyAt: number | null = null; // minutes worked, with the pass
   #startedAt = 0; // when this focus session started
@@ -247,6 +259,7 @@ export class Timer {
 
   #clearSession(): void {
     this.#finishedEarlyAt = null;
+    this.#reminded = false;
     this.pausesUsed = 0;
   }
 
@@ -509,6 +522,8 @@ export class Timer {
 
   /** The big button (and the Space key). */
   primaryAction(): void {
+    // The overboard reminder ringing: the button just quiets it
+    if (this.ringing && this.phase === "focus") return this.stopAlarm();
     this.stopAlarm();
     this.#act(PRIMARY_ACTIONS[this.phase], () => this.#primary());
   }
@@ -517,6 +532,11 @@ export class Timer {
     switch (this.phase) {
       case "idle":
       case "break-done":
+        // Free, the first time: ask about the overboard reminder first
+        if (this.free && !settings.current.overboardAsked && !this.gate) {
+          this.asking = true;
+          return;
+        }
         return this.startFocus();
       case "focus":
         return this.pause();
@@ -573,13 +593,27 @@ export class Timer {
     this.#clock();
   }
 
+  /** Free plan: the answer to the overboard question, then focus starts. */
+  answerOverboard(on: boolean, minutes: number): void {
+    settings.current.overboard = { on, minutes };
+    settings.current.overboardAsked = true;
+    this.asking = false;
+    if (this.phase === "idle" || this.phase === "break-done") {
+      this.startFocus();
+    }
+  }
+
   // ===== The alarm =====
-  #ring(kind: AlarmKind): void {
+  /** Rings for the alarm setting's time, or exactly `times` chimes. */
+  #ring(kind: AlarmKind, times?: number): void {
     const now = this.#clock();
     const seconds = settings.current.alarmSeconds;
     this.ringing = true;
+    this.ringReason = "end";
     this.#ringKind = kind;
-    this.#ringUntil = seconds > 0 ? now + seconds * 1000 : Infinity;
+    // A set number of chimes counts them down; otherwise it rings for a time
+    this.#chimesLeft = times ? times - 1 : Infinity;
+    this.#ringUntil = times || seconds <= 0 ? Infinity : now + seconds * 1000;
     this.#nextChime = now + CHIME_EVERY_MS;
     chime(kind);
   }
@@ -600,6 +634,22 @@ export class Timer {
     if (settings.current.autoBreak && !this.gate) this.startBreak();
   }
 
+  /**
+   * Free plan: focus went past the reminder. The alarm chimes 3 times,
+   * once per session, and the timer keeps counting.
+   */
+  #overboard(): void {
+    this.#reminded = true;
+    this.#ring("focus-end", 3);
+    this.ringReason = "overboard";
+    const focused = formatMinutes(this.workedMinutes);
+    this.message = `${focused} of focus. A break would feel great now. ☕`;
+    notify(
+      `You've been focusing for ${focused}. A break would feel great now. ☕`,
+      "overboard",
+    );
+  }
+
   #breakTimeUp(): void {
     this.finishBreak();
     this.#ring("break-end");
@@ -613,11 +663,25 @@ export class Timer {
     if (this.ringing && now >= this.#ringUntil) {
       this.stopAlarm();
     } else if (this.ringing && now >= this.#nextChime) {
-      chime(this.#ringKind);
-      this.#nextChime = now + CHIME_EVERY_MS;
+      if (this.#chimesLeft <= 0) {
+        this.stopAlarm();
+      } else {
+        chime(this.#ringKind);
+        this.#chimesLeft--;
+        this.#nextChime = now + CHIME_EVERY_MS;
+      }
     }
 
-    if (this.phase === "focus" && now >= this.endTime) {
+    const { overboard } = settings.current;
+    if (
+      this.free &&
+      this.phase === "focus" &&
+      overboard.on &&
+      !this.#reminded &&
+      this.elapsed >= overboard.minutes * MINUTE
+    ) {
+      this.#overboard();
+    } else if (this.phase === "focus" && now >= this.endTime) {
       this.#focusTimeUp();
     } else if (this.phase === "break" && now >= this.endTime) {
       this.#breakTimeUp();

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { NICKNAME_MAX } from "$lib/companion";
+  import { formatMinutes } from "$lib/format";
   import { settings } from "$lib/settings.svelte";
   import Choice from "./Choice.svelte";
   import CursorPicker from "./CursorPicker.svelte";
   import NotifySettings from "./NotifySettings.svelte";
   import SoundSettings from "./SoundSettings.svelte";
   import Dialog from "./Dialog.svelte";
+  import Slider from "./Slider.svelte";
   import Stepper from "./Stepper.svelte";
   import Switch from "./Switch.svelte";
   import ThemePicker from "./ThemePicker.svelte";
@@ -29,6 +31,24 @@
       bind:value={s.nickname}
     />
   </label>
+
+  <h3 class={section}>Free timer</h3>
+  <Switch
+    bind:checked={s.overboard.on}
+    hint="The alarm plays 3 times, then the timer keeps counting."
+  >
+    Remind me if I go overboard
+  </Switch>
+  {#if s.overboard.on}
+    <Slider
+      label="After"
+      bind:value={s.overboard.minutes}
+      min={30}
+      max={120}
+      step={5}
+      shown={formatMinutes(s.overboard.minutes)}
+    />
+  {/if}
 
   <h3 class={section}>Alarm</h3>
   <Choice

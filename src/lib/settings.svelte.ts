@@ -20,6 +20,9 @@ export const DEFAULT_SETTINGS = {
   autoFocus: false, // start the next session when the break ends
   streakMinimum: 25, // the shortest session that keeps a streak going
   free: { ...FREE_DEFAULTS }, // the free timer's breaks (advanced)
+  // Free timer: a nudge when a session runs long (asked once, then here)
+  overboard: { on: false, minutes: 90 },
+  overboardAsked: false,
   weekStarts: "monday" as WeekStart, // the first day in calendars
   alarmSound: "chime" as AlarmSound,
   alarmVolume: 0.7, // 0 to 1
@@ -27,7 +30,7 @@ export const DEFAULT_SETTINGS = {
   ambientVolume: 0.5,
   ambientInBreaks: false, // keep the background sound playing in breaks
   // Desktop notifications, one switch each (see DESKTOP_NOTICES)
-  notify: { "focus-end": true, "break-end": true },
+  notify: { "focus-end": true, "break-end": true, overboard: true },
   notifyOffered: false, // the "only these notifications" card was answered
   motion: "system" as Motion,
   layout: "rail" as Layout, // where the sidebar lives
@@ -52,6 +55,7 @@ export function readSettings(raw: string): Settings {
     ...DEFAULT_SETTINGS,
     ...saved,
     notify: { ...DEFAULT_SETTINGS.notify, ...saved.notify },
+    overboard: { ...DEFAULT_SETTINGS.overboard, ...saved.overboard },
     free: tidyOptions({ ...DEFAULT_SETTINGS.free, ...saved.free }),
   };
 }

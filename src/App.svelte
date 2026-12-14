@@ -9,6 +9,7 @@
   import NavRail from "$lib/components/nav/NavRail.svelte";
   import NicknamePrompt from "$lib/components/NicknamePrompt.svelte";
   import NotifyOffer from "$lib/components/NotifyOffer.svelte";
+  import OverboardPrompt from "$lib/components/OverboardPrompt.svelte";
   import Panels from "$lib/components/Panels.svelte";
   import RoomBar from "$lib/components/online/RoomBar.svelte";
   import VotePrompt from "$lib/components/online/VotePrompt.svelte";
@@ -252,4 +253,7 @@
 <Panels />
 {#if askName}
   <NicknamePrompt />
+{/if}
+{#if timer.asking}
+  <OverboardPrompt />
 {/if}

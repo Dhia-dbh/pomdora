@@ -1,10 +1,22 @@
 <script lang="ts">
-  /** A volume slider, from 0 to 1. */
+  /** A slider: a volume from 0 to 1 by default, or any range. */
   let {
     value = $bindable(),
     label,
+    min = 0,
+    max = 1,
+    step = 0.05,
+    shown,
     onchange,
-  }: { value: number; label: string; onchange?: () => void } = $props();
+  }: {
+    value: number;
+    label: string;
+    min?: number;
+    max?: number;
+    step?: number;
+    shown?: string; // the value in words, shown after the slider
+    onchange?: () => void;
+  } = $props();
 
   const id = $props.id();
 </script>
@@ -14,11 +26,20 @@
   <input
     {id}
     type="range"
-    min="0"
-    max="1"
-    step="0.05"
+    {min}
+    {max}
+    {step}
     class="w-full cursor-pointer accent-[var(--focus)]"
+    aria-valuetext={shown}
     bind:value
     {onchange}
   />
+  {#if shown}
+    <output
+      for={id}
+      class="min-w-[4.5rem] shrink-0 text-right font-extrabold tabular-nums"
+    >
+      {shown}
+    </output>
+  {/if}
 </div>

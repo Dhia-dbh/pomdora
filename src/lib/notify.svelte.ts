@@ -8,6 +8,7 @@ import { settings } from "./settings.svelte";
 export const DESKTOP_NOTICES = {
   "focus-end": "Your focus session ends",
   "break-end": "Your break ends",
+  overboard: "You focus past your reminder (free timer)",
 } as const;
 
 export type DesktopNotice = keyof typeof DESKTOP_NOTICES;

@@ -333,7 +333,7 @@ export class Timer {
     plans.select(id);
     this.phase = "idle";
     this.message = this.free
-      ? "Free: focus as long as you like, then take the break you earned."
+      ? "Adaptive: focus until you need a break, then take the one you earned."
       : `${this.plan.name}: ${this.plan.focus} minutes it is. Press Start when you're ready.`;
   }
 

@@ -16,7 +16,7 @@
   title="Focus as long as you like"
 >
   <p class="text-muted">
-    The Free timer counts up, and you take a break when you feel like it.
+    The Adaptive timer counts up, and you take a break when you feel like it.
     Pomdora can give you a gentle nudge if a session runs long.
   </p>
   <label class="mt-4 flex cursor-pointer items-center gap-3 font-semibold">

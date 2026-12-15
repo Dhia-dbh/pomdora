@@ -6,11 +6,14 @@
     open = $bindable(false),
     title,
     wide = false,
+    top,
     children,
   }: {
     open?: boolean;
     title: string;
     wide?: boolean;
+    /** A fixed top edge, in px (instead of centring on the height). */
+    top?: number;
     children: Snippet;
   } = $props();
 
@@ -27,9 +30,11 @@
 <dialog
   bind:this={dialog}
   class={[
-    "m-auto max-h-[min(44rem,92vh)] w-[calc(100%-2rem)] rounded-[22px] bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-[2px]",
+    top === undefined ? "m-auto" : "mx-auto mb-auto",
+    "max-h-[min(44rem,92vh)] w-[calc(100%-2rem)] rounded-[22px] bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-[2px]",
     wide ? "max-w-[44rem]" : "max-w-[30rem]",
   ]}
+  style:margin-top={top === undefined ? undefined : `${top}px`}
   aria-labelledby={id}
   onclose={() => (open = false)}
   onclick={(event) => event.target === dialog && dialog.close()}

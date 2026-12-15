@@ -49,17 +49,18 @@
           ? `${plan.name}: focus until you need a break, breaks adjust to your focus`
           : `${plan.name}: ${plan.focus} min focus, ${plan.shortBreak} min break, ${plan.longBreak} min long break`}
         aria-pressed={selected}
+        data-tour={plan.free ? "adaptive" : "fixed"}
         disabled={locked && !selected}
         onclick={() => timer.setPlan(plan.id)}
       >
         <span class="max-w-[9rem] truncate text-[0.9rem] font-extrabold">
           {plan.name}
         </span>
-        <span class="text-[0.78rem] font-semibold tabular-nums opacity-80">
-          {plan.free
-            ? "count up"
-            : `${plan.focus}·${plan.shortBreak}·${plan.longBreak}`}
-        </span>
+        {#if !plan.free}
+          <span class="text-[0.78rem] font-semibold tabular-nums opacity-80">
+            {plan.focus}·{plan.shortBreak}·{plan.longBreak}
+          </span>
+        {/if}
       </button>
     {/each}
   </div>
@@ -67,8 +68,8 @@
   <!-- The chips already say the minutes: only what they don't -->
   <p class="mt-2.5 text-[0.85rem] leading-snug text-muted">
     {#if current.free}
-      Focus until you feel you need a break. Break times and session numbers
-      adjust to match.
+      Focus until you feel you need a break.<br />
+      Break times and session numbers adjust to match.
     {:else}
       Long break after every {ordinal(current.longEvery)} session
     {/if}

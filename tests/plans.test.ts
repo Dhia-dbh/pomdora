@@ -9,10 +9,10 @@ beforeEach(() => {
 });
 
 describe("plans", () => {
-  test("Free is chosen by default", async () => {
+  test("Adaptive is chosen by default", async () => {
     const { plans } = await import("$lib/plans.svelte");
     expect(plans.current).toMatchObject({ id: "free", free: true });
-    expect(plans.all.map((p) => p.name)).toEqual(["Free", "Classic", "Deep"]);
+    expect(plans.all.map((p) => p.name)).toEqual(["Adaptive", "Classic", "Deep"]);
   });
 
   test("everyone is moved to Free once, then their choice sticks", async () => {
@@ -35,7 +35,7 @@ describe("plans", () => {
     expect(plans.current.longEvery).toBe(3);
 
     plans.remove(id);
-    expect(plans.current.name).toBe("Free"); // falls back
+    expect(plans.current.name).toBe("Adaptive"); // falls back
   });
 
   test("a session length saved by v1 becomes a plan", async () => {

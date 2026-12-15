@@ -127,6 +127,7 @@ All sounds are generated in the browser with the Web Audio API: no files to down
 - **On the desktop**, shown only when the tab is hidden.
 - **Before asking for permission,** a small card explains: _"Pomdora will only notify you when: your focus session ends · your break ends. Nothing else."_ with **Allow** and **Not now**. The browser's permission prompt appears only after Allow.
 - Each desktop notification type can be turned off in settings.
+- **Quiet places** (libraries, muted devices): a browser can't tell when the device is muted, so Pomdora asks. Turning the alarm volume to 0 shows an offer under the slider; and during a break (never while focusing), a card asks "Somewhere quiet?" with **Yes, use notifications**, **No, I can hear it** and **Not now**. "Not now" waits 3 days, at most 3 times; the other two end the question. **Quiet mode** (also a switch in Settings → Desktop notifications) sends notifications when the window is just behind another one too, silently, and blinks the tab's title while something needs you. If the browser blocks notifications, one line explains how to allow them, and Pomdora doesn't ask again.
 - No streak reminders. They would need a push server and would break the promise.
 
 ## 7. Pixel-art companion

@@ -17,7 +17,7 @@ export interface Plan {
 export const BUILT_IN_PLANS: readonly Plan[] = [
   {
     id: "free",
-    name: "Free",
+    name: "Adaptive",
     focus: 0, // no set length: the timer counts up
     shortBreak: 5, // the shortest break; the real one is earned (breaks.ts)
     longBreak: 15,

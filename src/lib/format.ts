@@ -34,3 +34,15 @@ export function formatClock(ms: number): string {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
+
+/**
+ * Time counted up, for the free timer. Rounded down, so it reads "00:00"
+ * at the start; hours appear once there is one.
+ *   59 500 ms -> "00:59"   3 723 000 ms -> "1:02:03"
+ */
+export function formatElapsed(ms: number): string {
+  const secs = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(secs / 3600);
+  const mmss = `${twoDigits(Math.floor(secs / 60) % 60)}:${twoDigits(secs % 60)}`;
+  return h > 0 ? `${h}:${mmss}` : mmss;
+}

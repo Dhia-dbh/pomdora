@@ -13,7 +13,9 @@
     {
       id: "plan" as const,
       label: "Plan",
-      value: `${timer.plan.name} ${timer.plan.focus}·${timer.plan.shortBreak}`,
+      value: timer.free
+        ? timer.plan.name
+        : `${timer.plan.name} ${timer.plan.focus}·${timer.plan.shortBreak}`,
     },
     {
       id: "today" as const,

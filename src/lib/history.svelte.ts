@@ -12,7 +12,7 @@ export interface SessionRecord {
   id: string;
   start: number;
   end: number;
-  plannedMin: number; // the session length that was chosen
+  plannedMin: number; // the session length that was chosen; 0 = free timer
   workedMin: number; // the time actually worked
   pauses: number;
   outcome: Outcome;

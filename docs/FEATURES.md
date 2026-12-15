@@ -40,7 +40,12 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
 ## 1. Focus plans and long breaks
 
 - A **plan** is a focus length, a short break, a long break, and how many sessions come before the long break.
-- Two built-in plans:
+- Three built-in plans:
+  - **Free (the default):** no set length. Focus counts up (the ring sweeps once an hour), and you press **Take a break** (or <kbd>B</kbd>) when you want one. Every end counts as a finished session; the finish bonus and the streak need at least the streak minimum. Study rooms keep fixed plans (a room made from Free uses Classic). Details in Linear ASF-71.
+    - **Earned breaks:** a short break is 20% of the session, growing by 2.5 points per hour of focus done today, up to 30%; at least 5 min. Before it starts, it can be made up to 5 min shorter or longer.
+    - **Advanced settings** (Settings → Free timer → Advanced, collapsed): efficiency targets (70% / 60%, and when "later" starts: after 2 h of focus), break growth (first break 20%, +2.5 points per hour, up to 30%) and the long break's limits (15–30 min), with a live example and "Reset to defaults". Values are kept consistent (the max share is never below the first, the later target never above the early one).
+    - **Going overboard:** before the first free session, a one-time question: "Remind me if I go overboard", with a slider (30 min to 2 h, 90 by default) that shows once it's ticked. Later it's in Settings → Free timer. When focus reaches that time, the alarm plays 3 times, a desktop notification goes out if the tab is hidden, and the alarm bar offers **Take a break** or **Keep going**. The timer keeps counting either way; it fires once per session.
+    - **Rounds and long breaks:** a round runs from its first session to the end of a long break. Its efficiency is focus ÷ (focus + short breaks + long break), with a target of 70% for rounds that start in the first 2 h of focus today, 60% after. The long break gets the break time the target still allows, kept between 15 and 30 min. It's offered after 4 sessions, or after 3 when they leave room for a full 30-min one; a short break can be taken instead, and the long one is offered again next time. A new day, or a stop longer than the longest long break, starts a new round.
   - **Classic:** 25 min focus, 5 min break, 15 min long break, every 4th session
   - **Deep:** 50 min focus, 10 min break, 30 min long break, every 4th session
 - **Custom plans:** you can add your own combinations (focus 15–90 min in steps of 5, short break 3–30, long break 10–60, long break every 2–8 sessions), rename them and delete them.
@@ -122,6 +127,7 @@ All sounds are generated in the browser with the Web Audio API: no files to down
 - **On the desktop**, shown only when the tab is hidden.
 - **Before asking for permission,** a small card explains: _"Pomdora will only notify you when: your focus session ends · your break ends. Nothing else."_ with **Allow** and **Not now**. The browser's permission prompt appears only after Allow.
 - Each desktop notification type can be turned off in settings.
+- **Quiet places** (libraries, muted devices): a browser can't tell when the device is muted, so Pomdora asks. Turning the alarm volume to 0 shows an offer under the slider; and during a break (never while focusing), a card asks "Somewhere quiet?" with **Yes, use notifications**, **No, I can hear it** and **Not now**. "Not now" waits 3 days, at most 3 times; the other two end the question. **Quiet mode** (also a switch in Settings → Desktop notifications) sends notifications when the window is just behind another one too, silently, and blinks the tab's title while something needs you. If the browser blocks notifications, one line explains how to allow them, and Pomdora doesn't ask again.
 - No streak reminders. They would need a push server and would break the promise.
 
 ## 7. Pixel-art companion
@@ -163,13 +169,13 @@ Coins are spinning gold coins. Earning one plays a little coin flip and sound.
 
 **Spending**
 
-| Item                | Price                                       | Rule                                                                                                                                            |
-| ------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Streak freeze       | 40                                          | Hold at most 2                                                                                                                                  |
-| Finish-early pass   | 15                                          | Only in the last 20% of the planned session. Counts as a finished session, including for the streak. Only the time actually worked is recorded. |
-| Cursor flavour      | 50–150                                      | Golden: 300                                                                                                                                     |
-| Premium theme       | 150–250                                     |                                                                                                                                                 |
-| Companion cosmetics | 80–150 (hats, scarves), 200–400 (box skins) |                                                                                                                                                 |
+| Item                | Price                                       | Rule                                                                                                                                                                   |
+| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Streak freeze       | 40                                          | Hold at most 2                                                                                                                                                         |
+| Finish-early pass   | 15                                          | Plans only (not Free). Only in the last 20% of the planned session. Counts as a finished session, including for the streak. Only the time actually worked is recorded. |
+| Cursor flavour      | 50–150                                      | Golden: 300                                                                                                                                                            |
+| Premium theme       | 150–250                                     |                                                                                                                                                                        |
+| Companion cosmetics | 80–150 (hats, scarves), 200–400 (box skins) |                                                                                                                                                                        |
 
 - A freeze costs about one good day of work. A cosmetic costs about 3 days to 2 weeks.
 

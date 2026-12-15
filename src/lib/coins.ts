@@ -34,16 +34,34 @@ export function milestoneBonus(days: number): number {
 }
 
 /**
+ * Whether a session earns the finish bonus: any finished one on a plan,
+ * and a free one (no planned length) once it's at least `minimum` long,
+ * so starting and stopping can't farm bonuses.
+ */
+export function earnsFinishBonus(
+  session: { plannedMin: number; workedMin: number; outcome: string },
+  minimum: number,
+): boolean {
+  if (session.outcome === "abandoned") return false;
+  return session.plannedMin > 0 || session.workedMin >= minimum;
+}
+
+/**
  * The coins for one session: 1 per full 5 min worked (within the daily
  * cap), plus bonuses for finishing it, and for the day's first.
+ * `bonusMinimum`: how long a free session must be to earn the bonuses.
  */
 export function sessionCoins(
-  session: { workedMin: number; outcome: "full" | "early" | "abandoned" },
-  today: { focusCoins: number; firstFinished: boolean },
+  session: {
+    plannedMin: number;
+    workedMin: number;
+    outcome: "full" | "early" | "abandoned";
+  },
+  today: { focusCoins: number; firstFinished: boolean; bonusMinimum?: number },
 ): { focus: number; bonus: number } {
   const room = Math.max(0, DAILY_FOCUS_CAP - today.focusCoins);
   const focus = Math.min(Math.floor(session.workedMin / 5), room);
-  const finished = session.outcome !== "abandoned";
+  const finished = earnsFinishBonus(session, today.bonusMinimum ?? 0);
   const bonus =
     (finished ? FINISH_BONUS : 0) +
     (finished && today.firstFinished ? FIRST_OF_DAY_BONUS : 0);

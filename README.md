@@ -1,10 +1,11 @@
 # 🍅 Pomdora
 
-**A pomodoro timer with a pixel-art tomato companion.** Focus for a set time, take the plan's break, repeat. A long break comes after every few sessions, and a little tomato living in Pandora's box keeps you company.
+**A pomodoro timer with a pixel-art tomato companion.** Focus for as long as you like and take the break you earned, or follow a set plan. A long break comes after every few sessions, and a little tomato living in Pandora's box keeps you company.
 
 ## Features
 
 - [x] A clock that keeps time from the end moment, so a hidden tab never drifts
+- [x] Free timer (the default): focus counts up, and a break is a fifth of your focus (at least 5 min)
 - [x] Focus plans: Classic (25 · 5 · 15) and Deep (50 · 10 · 30) with a long break every 4th session, plus your own
 - [x] Pause as often and as long as you need: the clock waits, and shows how long you've been away
 - [x] Progress ring with alarm-clock bells that pop up, freeze over when paused and ring at the end

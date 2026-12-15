@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    BLOCKED_HELP,
     DESKTOP_NOTICES,
     desktop,
     type DesktopNotice,
@@ -27,6 +28,12 @@
     Shown only when Pomdora's tab is hidden. In the app, you'll always see a
     small message.
   </p>
+  <Switch
+    bind:checked={s.quietMode}
+    hint="For libraries and muted devices: notifications also show when Pomdora's window is behind another one, without a sound, and the tab's title blinks."
+  >
+    I'm somewhere quiet
+  </Switch>
   {#each notices as [kind, text] (kind)}
     <Switch bind:checked={s.notify[kind]}>{text}</Switch>
   {/each}
@@ -37,8 +44,6 @@
       </Button>
     </div>
   {:else if permission === "denied"}
-    <p class="py-2 text-[0.92rem] text-muted">
-      They're blocked in your browser's site settings. You can allow them there.
-    </p>
+    <p class="py-2 text-[0.92rem] text-muted">{BLOCKED_HELP}</p>
   {/if}
 {/if}

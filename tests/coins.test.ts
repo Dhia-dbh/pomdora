@@ -8,7 +8,7 @@ describe("earning", () => {
   test("1 coin per full 5 minutes, +2 for finishing, +5 for the day's first", () => {
     expect(
       sessionCoins(
-        { workedMin: 25, outcome: "full" },
+        { plannedMin: 25, workedMin: 25, outcome: "full" },
         { focusCoins: 0, firstFinished: true },
       ),
     ).toEqual({
@@ -17,7 +17,7 @@ describe("earning", () => {
     });
     expect(
       sessionCoins(
-        { workedMin: 34, outcome: "early" },
+        { plannedMin: 25, workedMin: 34, outcome: "early" },
         { focusCoins: 0, firstFinished: false },
       ),
     ).toEqual({
@@ -29,7 +29,7 @@ describe("earning", () => {
   test("a stopped session still earns its minutes, without bonuses", () => {
     expect(
       sessionCoins(
-        { workedMin: 12, outcome: "abandoned" },
+        { plannedMin: 25, workedMin: 12, outcome: "abandoned" },
         { focusCoins: 0, firstFinished: false },
       ),
     ).toEqual({
@@ -40,12 +40,13 @@ describe("earning", () => {
 
   test("coins from minutes stop at the daily cap", () => {
     const today = { focusCoins: DAILY_FOCUS_CAP - 3, firstFinished: false };
-    expect(sessionCoins({ workedMin: 50, outcome: "full" }, today).focus).toBe(
-      3,
-    );
+    expect(
+      sessionCoins({ plannedMin: 25, workedMin: 50, outcome: "full" }, today)
+        .focus,
+    ).toBe(3);
     expect(
       sessionCoins(
-        { workedMin: 50, outcome: "full" },
+        { plannedMin: 25, workedMin: 50, outcome: "full" },
         { ...today, focusCoins: 70 },
       ).focus,
     ).toBe(0);
@@ -56,7 +57,7 @@ describe("earning", () => {
     let focusCoins = 0;
     for (let i = 0; i < 4; i++) {
       const c = sessionCoins(
-        { workedMin: 25, outcome: "full" },
+        { plannedMin: 25, workedMin: 25, outcome: "full" },
         { focusCoins, firstFinished: i === 0 },
       );
       focusCoins += c.focus;
@@ -101,4 +102,22 @@ test("the focus time still needed for a price, in whole sessions", async () => {
   expect(focusToEarn(7, 25)).toBe(25); // one session pays 5 + 2
   expect(focusToEarn(8, 25)).toBe(50);
   expect(focusToEarn(40, 50)).toBe(200); // 12 per 50-min session: 4 sessions
+});
+
+describe("free sessions", () => {
+  test("earn the finish bonus only from the minimum length", async () => {
+    const { earnsFinishBonus } = await import("$lib/coins");
+    const free = (workedMin: number) => ({
+      plannedMin: 0,
+      workedMin,
+      outcome: "full",
+    });
+    expect(earnsFinishBonus(free(24), 25)).toBe(false);
+    expect(earnsFinishBonus(free(25), 25)).toBe(true);
+    // A plan's session earns it whatever its length
+    expect(earnsFinishBonus({ ...free(10), plannedMin: 25 }, 25)).toBe(true);
+    expect(earnsFinishBonus({ ...free(40), outcome: "abandoned" }, 25)).toBe(
+      false,
+    );
+  });
 });

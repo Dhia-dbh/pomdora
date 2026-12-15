@@ -9,10 +9,21 @@ beforeEach(() => {
 });
 
 describe("plans", () => {
-  test("Classic is chosen by default", async () => {
+  test("Adaptive is chosen by default", async () => {
     const { plans } = await import("$lib/plans.svelte");
-    expect(plans.current).toMatchObject({ focus: 25, longEvery: 4 });
-    expect(plans.all.map((p) => p.name)).toEqual(["Classic", "Deep"]);
+    expect(plans.current).toMatchObject({ id: "free", free: true });
+    expect(plans.all.map((p) => p.name)).toEqual(["Adaptive", "Classic", "Deep"]);
+  });
+
+  test("everyone is moved to Free once, then their choice sticks", async () => {
+    localStorage.setItem("pomdora:plan", JSON.stringify("deep"));
+    const first = await import("$lib/plans.svelte");
+    expect(first.plans.current.id).toBe("free");
+
+    first.plans.select("classic");
+    vi.resetModules(); // the next visit
+    const next = await import("$lib/plans.svelte");
+    expect(next.plans.current.id).toBe("classic");
   });
 
   test("custom plans can be added, edited and deleted", async () => {
@@ -24,20 +35,21 @@ describe("plans", () => {
     expect(plans.current.longEvery).toBe(3);
 
     plans.remove(id);
-    expect(plans.current.name).toBe("Classic"); // falls back
+    expect(plans.current.name).toBe("Adaptive"); // falls back
   });
 
   test("a session length saved by v1 becomes a plan", async () => {
     localStorage.setItem("pomdora:session", "35");
     const { plans } = await import("$lib/plans.svelte");
-    expect(plans.current).toMatchObject({ name: "35 min", focus: 35 });
+    expect(plans.custom).toMatchObject([{ name: "35 min", focus: 35 }]);
+    expect(plans.current.id).toBe("free"); // then everyone moved to Free
     expect(localStorage.getItem("pomdora:session")).toBeNull();
   });
 
-  test("v1's 50 minutes becomes Deep", async () => {
+  test("v1's 50 minutes adds no plan: it's Deep", async () => {
     localStorage.setItem("pomdora:session", "50");
     const { plans } = await import("$lib/plans.svelte");
-    expect(plans.current.name).toBe("Deep");
+    expect(plans.custom).toEqual([]);
   });
 
   test("a new plan suggests a fifth of the focus as a break", async () => {

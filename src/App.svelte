@@ -18,6 +18,7 @@
   import ProgressRing from "$lib/components/ProgressRing.svelte";
   import Toaster from "$lib/components/Toaster.svelte";
   import TodayCard from "$lib/components/TodayCard.svelte";
+  import Tour from "$lib/components/Tour.svelte";
   import WeekStrip from "$lib/components/WeekStrip.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
   import { shouldAskName } from "$lib/companion";
@@ -31,8 +32,20 @@
   import { streak } from "$lib/streak.svelte";
   import { ambient, unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
+  import { tour } from "$lib/tour.svelte";
 
   $effect(() => timer.start());
+
+  // The first visit: the companion shows the Adaptive timer around, once,
+  // when the timer is free (not mid-session, not in a study room)
+  $effect(() => {
+    if (tour.seen || tour.active || timer.phase !== "idle") return;
+    if (room.current || timer.planOverride) return;
+    const id = setTimeout(() => {
+      if (!room.current && timer.phase === "idle") tour.start();
+    }, 900);
+    return () => clearTimeout(id);
+  });
 
   // "What should I call you?": once, after the first finished session
   const askName = $derived(
@@ -176,6 +189,7 @@
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey)
       return true;
     if (document.querySelector("dialog[open]")) return true;
+    if (tour.active) return true; // the tour waits for clicks on its buttons
     const target = event.target as Element;
     if (target.closest("input, textarea, [contenteditable]")) return true; // typing
     return tabbing && target.closest("button, a, summary") !== null;
@@ -269,7 +283,9 @@
   <AlarmBar />
 {/if}
 <!-- Offered once, when the first session is running -->
-{#if timer.phase === "focus" && desktop.shouldOffer}
+{#if tour.active}
+  <!-- The tour first: offers can wait -->
+{:else if timer.phase === "focus" && desktop.shouldOffer}
   <NotifyOffer />
 {:else if quiet.asking}
   <QuietOffer />
@@ -291,3 +307,4 @@
 {#if timer.asking}
   <OverboardPrompt />
 {/if}
+<Tour />

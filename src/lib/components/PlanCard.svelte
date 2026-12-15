@@ -49,6 +49,7 @@
           ? `${plan.name}: focus until you need a break, breaks adjust to your focus`
           : `${plan.name}: ${plan.focus} min focus, ${plan.shortBreak} min break, ${plan.longBreak} min long break`}
         aria-pressed={selected}
+        data-tour={plan.free ? "adaptive" : "fixed"}
         disabled={locked && !selected}
         onclick={() => timer.setPlan(plan.id)}
       >

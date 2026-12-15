@@ -81,3 +81,23 @@ describe("rounds and long breaks", () => {
     });
   });
 });
+
+describe("saved settings", () => {
+  test("new grouped options get their defaults, odd ones are tidied", async () => {
+    const { readSettings } = await import("$lib/settings.svelte");
+    const s = readSettings(
+      JSON.stringify({ free: { startShare: 25, maxShare: 12 }, notify: {} }),
+    );
+    expect(s.free).toMatchObject({
+      startShare: 25,
+      maxShare: 25,
+      lateTarget: 60,
+    });
+    expect(s.notify).toEqual({
+      "focus-end": true,
+      "break-end": true,
+      overboard: true,
+    });
+    expect(s.overboard).toEqual({ on: false, minutes: 90 });
+  });
+});

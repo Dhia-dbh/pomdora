@@ -13,16 +13,46 @@
   import { settings } from "$lib/settings.svelte";
   import { chime } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
+  import { tour } from "$lib/tour.svelte";
   import { wallet } from "$lib/wallet.svelte";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
   let left = $state("00:10"); // mm:ss
 
+  const focusing = $derived(
+    timer.phase === "focus" || timer.phase === "paused",
+  );
+  /** Adaptive focus counts up: it has no time left to set. */
+  const countingUp = $derived(timer.free && focusing);
+
   /** Ends the current phase now: the next tick does the rest. */
   function finishNow(): void {
+    if (countingUp) return timer.takeBreak(); // Adaptive: no end time
     if (timer.phase === "paused") timer.resume();
     timer.endTime = Date.now();
+  }
+
+  /**
+   * Study time, as if it had passed: Adaptive counts further up, a fixed
+   * plan gets closer to its end. Starts focus if none is running.
+   */
+  function addStudy(minutes: number): void {
+    if (timer.phase === "idle" || timer.phase === "break-done") {
+      timer.startFocus();
+    }
+    if (timer.phase !== "focus" && timer.phase !== "paused") return;
+    const ms = minutes * MINUTE;
+    if (timer.free) timer.focusFrom -= ms;
+    else if (timer.phase === "paused") {
+      timer.remainingMs = Math.max(0, timer.remainingMs - ms);
+    } else timer.endTime -= ms;
+  }
+
+  function replayTour(): void {
+    if (timer.isRunning || timer.phase === "focus-done") timer.reset();
+    open = false;
+    tour.start();
   }
 
   /** The time left, as "mm:ss" (or just minutes). */
@@ -101,8 +131,15 @@
     Only on the local dev server. Phase: <strong class="text-fg">
       {timer.phase}
     </strong>
-    · left:
-    <strong class="text-fg tabular-nums">{formatTime(timer.remaining)}</strong>
+    {#if countingUp}
+      · studied:
+      <strong class="text-fg tabular-nums">{formatTime(timer.elapsed)}</strong>
+    {:else}
+      · left:
+      <strong class="text-fg tabular-nums">
+        {formatTime(timer.remaining)}
+      </strong>
+    {/if}
     · break:
     <strong class="text-fg">
       {timer.breakMinutes} min ({timer.breakKind})
@@ -122,12 +159,13 @@
         ? "Start focus"
         : "Finish this phase now"}
     </Button>
-    <Button variant="quiet" onclick={longBreakNext}>
+    <Button variant="quiet" disabled={timer.free} onclick={longBreakNext}>
       Finish focus → long break
     </Button>
     <Button
       variant="quiet"
-      disabled={timer.phase !== "focus-done" && timer.phase !== "break"}
+      disabled={timer.free ||
+        (timer.phase !== "focus-done" && timer.phase !== "break")}
       onclick={makeBreakLong}
     >
       Make this break long
@@ -138,11 +176,34 @@
     <input
       class={field}
       bind:value={left}
+      disabled={countingUp}
       aria-label="Time left, minutes:seconds"
     />
-    <Button variant="quiet" onclick={() => setLeft(left)}>Set</Button>
+    <Button variant="quiet" disabled={countingUp} onclick={() => setLeft(left)}>
+      Set
+    </Button>
     {#each ["00:10", "01:00", "01:59"] as preset (preset)}
-      <Button variant="quiet" onclick={() => setLeft(preset)}>{preset}</Button>
+      <Button
+        variant="quiet"
+        disabled={countingUp}
+        onclick={() => setLeft(preset)}
+      >
+        {preset}
+      </Button>
+    {/each}
+  </div>
+  {#if countingUp}
+    <p class="mt-1.5 text-[0.82rem] text-muted">
+      Adaptive counts up, so there's no time left: add study time instead.
+    </p>
+  {/if}
+
+  <h3 class={section}>Study time</h3>
+  <div class={row}>
+    {#each [1, 5, 15, 30, 60] as minutes (minutes)}
+      <Button variant="quiet" onclick={() => addStudy(minutes)}>
+        +{minutes} min
+      </Button>
     {/each}
   </div>
 
@@ -174,6 +235,7 @@
     <Button variant="quiet" onclick={() => cursor.track("focus-done", 1)}>
       Heal the cursor
     </Button>
+    <Button variant="quiet" onclick={replayTour}>Replay the tour</Button>
     <Button variant="quiet" onclick={showNicknamePrompt}>
       Ask for the nickname again
     </Button>

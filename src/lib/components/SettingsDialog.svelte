@@ -7,6 +7,7 @@
   import NotifySettings from "./NotifySettings.svelte";
   import SoundSettings from "./SoundSettings.svelte";
   import Dialog from "./Dialog.svelte";
+  import FreeTimerAdvanced from "./FreeTimerAdvanced.svelte";
   import Slider from "./Slider.svelte";
   import Stepper from "./Stepper.svelte";
   import Switch from "./Switch.svelte";
@@ -32,7 +33,7 @@
     />
   </label>
 
-  <h3 class={section}>Free timer</h3>
+  <h3 class={section}>Adaptive timer</h3>
   <Switch
     bind:checked={s.overboard.on}
     hint="The alarm plays 3 times, then the timer keeps counting."
@@ -49,6 +50,8 @@
       shown={formatMinutes(s.overboard.minutes)}
     />
   {/if}
+
+  <FreeTimerAdvanced />
 
   <h3 class={section}>Alarm</h3>
   <Choice

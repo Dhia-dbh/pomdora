@@ -785,3 +785,44 @@ describe("Going overboard (Free plan)", () => {
     expect(timer.ringing).toBe(true);
   });
 });
+
+describe("Advanced settings (Free plan)", () => {
+  beforeEach(() => {
+    plans.select("free");
+    timer = new Timer();
+  });
+
+  test("the break share and long break limits change the next break", () => {
+    settings.current.free = {
+      ...DEFAULT_SETTINGS.free,
+      startShare: 30,
+      longestLong: 20,
+    };
+    timer.startFocus();
+    wait(60 * MINUTE);
+    timer.takeBreak();
+    expect(timer.breakMinutes).toBe(18); // 30 % of an hour
+  });
+
+  test("a lower target makes the long break longer", () => {
+    const longBreakAt = (earlyTarget: number) => {
+      settings.current.free = { ...DEFAULT_SETTINGS.free, earlyTarget };
+      localStorage.removeItem("pomdora:free-round");
+      timer = new Timer();
+      for (let i = 0; i < 4; i++) {
+        timer.startFocus();
+        wait(20 * MINUTE);
+        timer.takeBreak();
+        if (i < 3) {
+          timer.startBreak();
+          wait(timer.breakMinutes * MINUTE);
+        }
+      }
+      const minutes = timer.breakMinutes;
+      timer.reset();
+      return minutes;
+    };
+    expect(longBreakAt(80)).toBe(15); // 80 %: the shortest long break
+    expect(longBreakAt(65)).toBe(28);
+  });
+});

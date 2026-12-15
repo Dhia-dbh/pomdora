@@ -22,7 +22,11 @@
 </script>
 
 <div class="flex items-center gap-4 py-2">
-  <label for={id} class="shrink-0 font-semibold">{label}</label>
+  <!-- With a value shown (a list of settings), labels share a width so the
+       sliders line up -->
+  <label for={id} class={["shrink-0 font-semibold", shown && "w-36"]}>
+    {label}
+  </label>
   <input
     {id}
     type="range"
@@ -37,7 +41,7 @@
   {#if shown}
     <output
       for={id}
-      class="min-w-[4.5rem] shrink-0 text-right font-extrabold tabular-nums"
+      class="w-24 shrink-0 text-right font-extrabold tabular-nums"
     >
       {shown}
     </output>

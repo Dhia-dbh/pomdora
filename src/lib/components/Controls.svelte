@@ -13,13 +13,14 @@
 
 <!-- Free plan: the earned break can be adjusted before it starts -->
 {#if timer.free && timer.phase === "focus-done"}
-  <div class="mb-3"><BreakChoice /></div>
+  <div class="mb-3" data-tour="break"><BreakChoice /></div>
 {/if}
 <div class="flex flex-wrap items-center justify-center gap-3">
   <!-- The companion's chase stops here: it's the safe zone -->
   <!-- During focus it's a pause icon on ice, like the frozen clock -->
   <Button
     data-safe-zone
+    data-tour="start"
     variant={pausing ? "ice" : "primary"}
     disabled={!room.canControl}
     aria-label={pausing ? timer.primaryLabel : undefined}
@@ -47,7 +48,11 @@
   </Button>
   <!-- Free plan: focus ends when you want it to -->
   {#if timer.free && (timer.phase === "focus" || timer.phase === "paused")}
-    <Button variant="quiet" onclick={() => timer.takeBreak()}>
+    <Button
+      variant="quiet"
+      data-tour="take-break"
+      onclick={() => timer.takeBreak()}
+    >
       Take a break
     </Button>
   {/if}

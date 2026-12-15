@@ -33,7 +33,7 @@
     />
   </label>
 
-  <h3 class={section}>Free timer</h3>
+  <h3 class={section}>Adaptive timer</h3>
   <Switch
     bind:checked={s.overboard.on}
     hint="The alarm plays 3 times, then the timer keeps counting."

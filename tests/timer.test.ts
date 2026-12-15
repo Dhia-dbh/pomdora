@@ -28,7 +28,11 @@ beforeEach(() => {
   localStorage.clear();
   history.sessions = [];
   plans.select("classic");
-  settings.current = { ...DEFAULT_SETTINGS };
+  settings.current = {
+    ...DEFAULT_SETTINGS,
+    overboard: { ...DEFAULT_SETTINGS.overboard },
+    overboardAsked: true, // the Free plan's one-time question, answered
+  };
   vi.mocked(chime).mockClear();
   timer = new Timer();
 });
@@ -711,5 +715,114 @@ describe("The Free plan", () => {
     timer.takeBreak();
     timer.startBreak();
     expect(history.sessions.at(-1)?.workedMin).toBe(16 * 60);
+  });
+});
+
+describe("Going overboard (Free plan)", () => {
+  beforeEach(() => {
+    plans.select("free");
+    timer = new Timer();
+  });
+
+  test("the first free session asks about the reminder, once", () => {
+    settings.current.overboardAsked = false;
+    timer.primaryAction(); // Start
+    expect(timer.asking).toBe(true);
+    expect(timer.phase).toBe("idle");
+    timer.answerOverboard(true, 45);
+    expect(timer.phase).toBe("focus");
+    expect(settings.current.overboard).toEqual({ on: true, minutes: 45 });
+    timer.reset();
+    timer.primaryAction();
+    expect(timer.asking).toBe(false); // not again
+    expect(timer.phase).toBe("focus");
+  });
+
+  test("off by default: nothing happens, however long", () => {
+    timer.startFocus();
+    wait(5 * 60 * MINUTE);
+    expect(chime).not.toHaveBeenCalled();
+    expect(timer.ringing).toBe(false);
+  });
+
+  test("the alarm plays 3 times at the reminder, then focus goes on", () => {
+    settings.current.overboard = { on: true, minutes: 30 };
+    timer.startFocus();
+    wait(29 * MINUTE);
+    expect(chime).not.toHaveBeenCalled();
+    wait(1 * MINUTE);
+    expect(timer.ringing).toBe(true);
+    expect(timer.ringReason).toBe("overboard");
+    expect(toasts.list.at(-1)?.text).toContain("focusing for 30 min");
+    for (let i = 0; i < 40; i++) wait(250); // the app ticks every 250 ms
+    expect(chime).toHaveBeenCalledTimes(3);
+    expect(timer.ringing).toBe(false);
+    expect(timer.phase).toBe("focus"); // still counting
+    wait(60 * MINUTE);
+    expect(chime).toHaveBeenCalledTimes(3); // once per session
+    expect(timer.workedMinutes).toBe(90);
+  });
+
+  test("pressing the big button while it rings only quiets it", () => {
+    settings.current.overboard = { on: true, minutes: 30 };
+    timer.startFocus();
+    wait(30 * MINUTE);
+    timer.primaryAction();
+    expect(timer.ringing).toBe(false);
+    expect(timer.phase).toBe("focus");
+  });
+
+  test("paused time doesn't bring the reminder closer", () => {
+    settings.current.overboard = { on: true, minutes: 30 };
+    timer.startFocus();
+    wait(20 * MINUTE);
+    timer.pause();
+    wait(60 * MINUTE);
+    timer.resume();
+    wait(9 * MINUTE);
+    expect(timer.ringing).toBe(false);
+    wait(1 * MINUTE);
+    expect(timer.ringing).toBe(true);
+  });
+});
+
+describe("Advanced settings (Free plan)", () => {
+  beforeEach(() => {
+    plans.select("free");
+    timer = new Timer();
+  });
+
+  test("the break share and long break limits change the next break", () => {
+    settings.current.free = {
+      ...DEFAULT_SETTINGS.free,
+      startShare: 30,
+      longestLong: 20,
+    };
+    timer.startFocus();
+    wait(60 * MINUTE);
+    timer.takeBreak();
+    expect(timer.breakMinutes).toBe(18); // 30 % of an hour
+  });
+
+  test("a lower target makes the long break longer", () => {
+    const longBreakAt = (earlyTarget: number) => {
+      settings.current.free = { ...DEFAULT_SETTINGS.free, earlyTarget };
+      localStorage.removeItem("pomdora:free-round");
+      timer = new Timer();
+      for (let i = 0; i < 4; i++) {
+        timer.startFocus();
+        wait(20 * MINUTE);
+        timer.takeBreak();
+        if (i < 3) {
+          timer.startBreak();
+          wait(timer.breakMinutes * MINUTE);
+        }
+      }
+      const minutes = timer.breakMinutes;
+      timer.reset();
+      return minutes;
+    };
+    expect(longBreakAt(80)).toBe(15); // 80 %: the shortest long break
+    expect(longBreakAt(65)).toBe(28);
   });
 });

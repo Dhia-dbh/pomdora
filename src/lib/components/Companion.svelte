@@ -32,6 +32,7 @@
   import { crunch } from "$lib/sound";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { timer } from "$lib/timer.svelte";
+  import { tour } from "$lib/tour.svelte";
   import Sprite from "./Sprite.svelte";
 
   // Lives on the clock (this component sits inside the ring): its box
@@ -233,8 +234,10 @@
 
   const mood = $derived(homeMood(timer.phase));
   // It stays on the clock while you focus: anything else would distract
+  // During the tour it's out of its box, showing the user around
+  // (Tour.svelte draws it there), so it stays put here
   const playful = $derived(
-    settings.current.companion && timer.phase !== "focus",
+    settings.current.companion && timer.phase !== "focus" && !tour.active,
   );
   // It only goes for the cursor between sessions: pauses, breaks and the
   // moment a session ends are yours
@@ -278,6 +281,7 @@
   }
 
   function say(text: string): void {
+    if (tour.active) return; // it's busy with the tour
     speech = text;
     clearTimeout(timers.speech);
     timers.speech = window.setTimeout(() => (speech = ""), 4000);
@@ -899,6 +903,13 @@
     lastPhase = phase;
   });
 
+  // Home from the tour: a little cheer
+  let touring = tour.active;
+  $effect(() => {
+    if (touring && !tour.active && mode === "home") oneShot = "cheer";
+    touring = tour.active;
+  });
+
   // Back to the tab in the middle of focus: caught you! (Breaks are yours)
   let hiddenAt = 0;
   function onvisibilitychange(): void {
@@ -934,7 +945,7 @@
     style:width="{SIZE}px"
     style:height="{SIZE}px"
   >
-    {#if mode === "home"}
+    {#if mode === "home" && !tour.active}
       <Sprite
         tag={oneShot ?? mood}
         scale={SCALE}

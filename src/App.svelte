@@ -9,6 +9,8 @@
   import NavRail from "$lib/components/nav/NavRail.svelte";
   import NicknamePrompt from "$lib/components/NicknamePrompt.svelte";
   import NotifyOffer from "$lib/components/NotifyOffer.svelte";
+  import OverboardPrompt from "$lib/components/OverboardPrompt.svelte";
+  import QuietOffer from "$lib/components/QuietOffer.svelte";
   import Panels from "$lib/components/Panels.svelte";
   import RoomBar from "$lib/components/online/RoomBar.svelte";
   import VotePrompt from "$lib/components/online/VotePrompt.svelte";
@@ -16,6 +18,7 @@
   import ProgressRing from "$lib/components/ProgressRing.svelte";
   import Toaster from "$lib/components/Toaster.svelte";
   import TodayCard from "$lib/components/TodayCard.svelte";
+  import Tour from "$lib/components/Tour.svelte";
   import WeekStrip from "$lib/components/WeekStrip.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
   import { shouldAskName } from "$lib/companion";
@@ -23,14 +26,26 @@
   import { history } from "$lib/history.svelte";
   import { account } from "$lib/online/account.svelte";
   import { room } from "$lib/online/room.svelte";
-  import { desktop, toasts } from "$lib/notify.svelte";
+  import { desktop, quiet, toasts } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { stopHold } from "$lib/stop.svelte";
   import { streak } from "$lib/streak.svelte";
   import { ambient, unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
+  import { tour } from "$lib/tour.svelte";
 
   $effect(() => timer.start());
+
+  // The first visit: the companion shows the Adaptive timer around, once,
+  // when the timer is free (not mid-session, not in a study room)
+  $effect(() => {
+    if (tour.seen || tour.active || timer.phase !== "idle") return;
+    if (room.current || timer.planOverride) return;
+    const id = setTimeout(() => {
+      if (!room.current && timer.phase === "idle") tour.start();
+    }, 900);
+    return () => clearTimeout(id);
+  });
 
   // "What should I call you?": once, after the first finished session
   const askName = $derived(
@@ -119,10 +134,34 @@
     document.documentElement.style.setProperty("--accent", accent);
   });
 
+  // Quiet places: "Somewhere quiet?" at a calm moment, a break, and never
+  // while focusing
+  $effect(() => {
+    if (timer.phase === "break" && !desktop.shouldOffer && quiet.mayAsk) {
+      quiet.ask();
+    } else if (timer.phase === "focus" && quiet.asking) {
+      quiet.asking = false;
+    }
+  });
+
+  let windowFocused = $state(document.hasFocus());
+
+  // In quiet mode, with the window behind another one, the tab's title
+  // blinks when something needs you
+  const nudge = $derived(
+    settings.current.quietMode &&
+      !windowFocused &&
+      (timer.ringing ||
+        timer.phase === "focus-done" ||
+        timer.phase === "break-done"),
+  );
+
   const title = $derived(
-    timer.isRunning
-      ? `${timer.clockText} · ${timer.phaseLabel} | Pomdora`
-      : "Pomdora",
+    nudge && Math.floor(timer.now / 1000) % 2 === 0
+      ? `🔔 ${timer.ringReason === "overboard" ? "Time for a break?" : timer.phaseLabel} | Pomdora`
+      : timer.isRunning
+        ? `${timer.clockText} · ${timer.phaseLabel} | Pomdora`
+        : "Pomdora",
   );
 
   // ===== Keyboard: Space = the big button, hold R = stop =====
@@ -150,6 +189,7 @@
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey)
       return true;
     if (document.querySelector("dialog[open]")) return true;
+    if (tour.active) return true; // the tour waits for clicks on its buttons
     const target = event.target as Element;
     if (target.closest("input, textarea, [contenteditable]")) return true; // typing
     return tabbing && target.closest("button, a, summary") !== null;
@@ -175,7 +215,14 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onkeyup} {onpointerdown} {onmousedown} />
+<svelte:window
+  {onkeydown}
+  {onkeyup}
+  {onpointerdown}
+  {onmousedown}
+  onfocus={() => (windowFocused = true)}
+  onblur={() => (windowFocused = false)}
+/>
 <svelte:head><title>{title}</title></svelte:head>
 
 <!-- The first screen holds the whole app; scrolling only reveals the
@@ -236,8 +283,12 @@
   <AlarmBar />
 {/if}
 <!-- Offered once, when the first session is running -->
-{#if timer.phase === "focus" && desktop.shouldOffer}
+{#if tour.active}
+  <!-- The tour first: offers can wait -->
+{:else if timer.phase === "focus" && desktop.shouldOffer}
   <NotifyOffer />
+{:else if quiet.asking}
+  <QuietOffer />
 {/if}
 <Toaster />
 <VotePrompt />
@@ -253,3 +304,7 @@
 {#if askName}
   <NicknamePrompt />
 {/if}
+{#if timer.asking}
+  <OverboardPrompt />
+{/if}
+<Tour />

@@ -103,6 +103,12 @@
     { duration: 0, easing: cubicOut },
   );
   const card = new Tween({ x: 0, y: 0 }, { duration: 0, easing: cubicOut });
+  /** A step that's done being played with: its spotlight goes dark too. */
+  const shut = $derived(!!step?.open && !step.open());
+  const lit = new Tween(1, { duration: 0, easing: cubicOut });
+  $effect(() => {
+    void lit.set(shut ? 0 : 1, { duration: motion() });
+  });
   let found = $state(false); // the target is on screen
   let moving = $state(false);
   let placed = false; // the first spot is taken at once, not tweened
@@ -275,6 +281,7 @@
             height={Math.max(0, hole.current.h)}
             rx={hole.current.r}
             fill="black"
+            fill-opacity={lit.current}
             filter="url(#tour-feather)"
           />
         </mask>

@@ -5,8 +5,8 @@
 // ==========================================================
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const url = import.meta.env.SUPABASE_URL as string | undefined;
+const key = import.meta.env.SUPABASE_ANON_KEY as string | undefined;
 
 /** True when this copy of Pomdora has a server to talk to. */
 export const ONLINE = Boolean(url && key);

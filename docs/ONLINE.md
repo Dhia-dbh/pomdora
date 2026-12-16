@@ -28,12 +28,12 @@ switched off: Pomdora doesn't need them.
    application") with the redirect URI
    `https://<ref>.supabase.co/auth/v1/callback`, then paste its ID and secret in
    **Authentication → Providers → Google**.
-5. Build with the two variables set (for GitHub Pages, as repository secrets used
-   by the build step):
+5. Build with the two variables set (on Vercel: Settings → Environment
+   Variables; for GitHub Pages, as repository secrets used by the build step):
 
    ```bash
-   VITE_SUPABASE_URL=https://<ref>.supabase.co
-   VITE_SUPABASE_ANON_KEY=<the project's publishable key>
+   SUPABASE_URL=https://<ref>.supabase.co
+   SUPABASE_ANON_KEY=<the project's publishable key>
    ```
 
 The publishable key is meant to be public. Row-level security protects the data:

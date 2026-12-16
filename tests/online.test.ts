@@ -6,8 +6,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, test } from "vitest";
 
-const url = import.meta.env.VITE_SUPABASE_URL as string;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const url = import.meta.env.SUPABASE_URL as string;
+const key = import.meta.env.SUPABASE_ANON_KEY as string;
 
 /** A brand-new user, signed in. */
 async function newUser(nickname?: string): Promise<SupabaseClient> {

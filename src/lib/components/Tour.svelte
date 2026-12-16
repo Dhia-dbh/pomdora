@@ -30,8 +30,9 @@
     after?: () => void;
     /** Its place in the steps that count ("1/3"); others show none. */
     count?: number;
-    /** The lit part can be played with, though a button moves on. */
-    open?: boolean;
+    /** The lit part can be played with while this holds, though a
+     * button moves on. */
+    open?: () => boolean;
   }
 
   const STEPS: Step[] = [
@@ -69,8 +70,8 @@
       target: '[data-tour="break"], [data-tour="start"]',
       say: "Longer focus earns a longer break. Fine-tune it with − and +.",
       next: "Next",
-      // Try − and +, even start the break
-      open: true,
+      // Try − and +, even start the break (then hands off: no skipping it)
+      open: () => timer.phase === "focus-done",
       // That was practice: back to the start (under a minute, so
       // nothing is saved)
       after: () => {
@@ -217,7 +218,7 @@
   /** The lit button is to be clicked to move on. */
   const clickable = $derived(!!step && !step.next && found);
   /** The way through the dark: only the spotlight, when it's to be used. */
-  const reachable = $derived(clickable || (!!step?.open && found));
+  const reachable = $derived(clickable || (!!step?.open?.() && found));
   const blocker = $derived.by(() => {
     const outside = `M0 0H${vw}V${vh}H0Z`;
     if (!reachable) return `path("${outside}")`;

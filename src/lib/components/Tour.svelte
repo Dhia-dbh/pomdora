@@ -28,24 +28,31 @@
     until?: () => boolean;
     /** Runs when the step is left with its button. */
     after?: () => void;
+    /** Its place in the steps that count ("1/3"); others show none. */
+    count?: number;
+    /** The lit part can be played with while this holds, though a
+     * button moves on. */
+    open?: () => boolean;
   }
 
   const STEPS: Step[] = [
     {
       target: "#clock",
       round: true,
-      say: "Hi! Let me show you the Adaptive timer. It takes half a minute.",
+      say: "Adaptive timer is HERE!",
       next: "Show me",
     },
     {
       target: '[data-tour="adaptive"]',
       say: "This is Adaptive: no set length.",
       tap: "Tap it.",
+      count: 1,
     },
     {
       target: '[data-tour="start"]',
       say: "Press Start, and focus for as long as it feels good.",
       until: () => timer.phase === "focus",
+      count: 2,
     },
     {
       target: "#clock",
@@ -57,11 +64,14 @@
       target: '[data-tour="take-break"]',
       say: "Feeling tired? Take a break whenever you like.",
       until: () => timer.phase === "focus-done",
+      count: 3,
     },
     {
       target: '[data-tour="break"], [data-tour="start"]',
       say: "Longer focus earns a longer break. Fine-tune it with − and +.",
       next: "Next",
+      // Try − and +, even start the break (then hands off: no skipping it)
+      open: () => timer.phase === "focus-done",
       // That was practice: back to the start (under a minute, so
       // nothing is saved)
       after: () => {
@@ -77,6 +87,9 @@
     },
   ];
 
+  /** How many steps count toward "1/3". */
+  const COUNTED = STEPS.filter((s) => s.count).length;
+
   const PAD = 10; // around the target
   const GAP = 14; // between the spotlight and the companion's card
   const EDGE = 16; // from the screen's edges
@@ -90,6 +103,12 @@
     { duration: 0, easing: cubicOut },
   );
   const card = new Tween({ x: 0, y: 0 }, { duration: 0, easing: cubicOut });
+  /** A step that's done being played with: its spotlight goes dark too. */
+  const shut = $derived(!!step?.open && !step.open());
+  const lit = new Tween(1, { duration: 0, easing: cubicOut });
+  $effect(() => {
+    void lit.set(shut ? 0 : 1, { duration: motion() });
+  });
   let found = $state(false); // the target is on screen
   let moving = $state(false);
   let placed = false; // the first spot is taken at once, not tweened
@@ -202,11 +221,13 @@
     else tour.next();
   }
 
-  /** The way through the dark: only the spotlight, when it's to be clicked. */
+  /** The lit button is to be clicked to move on. */
   const clickable = $derived(!!step && !step.next && found);
+  /** The way through the dark: only the spotlight, when it's to be used. */
+  const reachable = $derived(clickable || (!!step?.open?.() && found));
   const blocker = $derived.by(() => {
     const outside = `M0 0H${vw}V${vh}H0Z`;
-    if (!clickable) return `path("${outside}")`;
+    if (!reachable) return `path("${outside}")`;
     const { x, y, w, h } = hole.current;
     return `path(evenodd, "${outside} M${x} ${y}h${w}v${h}h${-w}Z")`;
   });
@@ -260,6 +281,7 @@
             height={Math.max(0, hole.current.h)}
             rx={hole.current.r}
             fill="black"
+            fill-opacity={lit.current}
             filter="url(#tour-feather)"
           />
         </mask>
@@ -329,16 +351,21 @@
           {/key}
           <div class="mt-2.5 flex items-center justify-between gap-3">
             <span class="flex items-center gap-2">
-              <button
-                type="button"
-                class="cursor-pointer rounded-md text-[0.82rem] font-bold text-muted underline-offset-4 focus-ring hover:text-fg hover:underline"
-                onclick={() => tour.end()}
-              >
-                Skip
-              </button>
-              <span class="text-[0.78rem] text-muted tabular-nums">
-                {tour.step + 1}/{STEPS.length}
-              </span>
+              <!-- No skipping the hello: it's one tap to start -->
+              {#if tour.step > 0}
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-md text-[0.82rem] font-bold text-muted underline-offset-4 focus-ring hover:text-fg hover:underline"
+                  onclick={() => tour.end()}
+                >
+                  Skip
+                </button>
+              {/if}
+              {#if step.count}
+                <span class="text-[0.78rem] text-muted tabular-nums">
+                  {step.count}/{COUNTED}
+                </span>
+              {/if}
             </span>
             {#if step.next || !found}
               <Button size="sm" onclick={proceed}>{step.next ?? "Next"}</Button>

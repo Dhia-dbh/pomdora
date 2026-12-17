@@ -1,6 +1,7 @@
 <script lang="ts">
   import { NAV_ITEMS, REPO_URL, nav } from "$lib/nav.svelte";
   import Icon from "../Icon.svelte";
+  import Logo from "../Logo.svelte";
   import StarMark from "./StarMark.svelte";
 
   let dialog: HTMLDialogElement;
@@ -28,7 +29,7 @@
   aria-label="Menu"
   onclick={(event) => event.target === dialog && dialog.close()}
 >
-  <p class="mb-5 px-3 text-[1.1rem] font-extrabold">Pomdora</p>
+  <p class="mb-5 px-3"><Logo /></p>
   <nav class="grid gap-1" aria-label="Main">
     {#each NAV_ITEMS as item (item.id)}
       <button

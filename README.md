@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/pom/png/horizontal-on-dark@12x.png" />
+    <img src="brand/pom/png/horizontal@12x.png" alt="Pomdora" width="352" />
+  </picture>
+</p>
+
 # 🍅 Pomdora
 
 **A pomodoro timer with a pixel-art tomato companion.** Focus for as long as you like and take the break you earned, or follow a set plan. A long break comes after every few sessions, and a little tomato living in Pandora's box keeps you company.

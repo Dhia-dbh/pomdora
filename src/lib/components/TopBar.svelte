@@ -2,6 +2,7 @@
   import { cursor } from "$lib/cursor.svelte";
   import { settings } from "$lib/settings.svelte";
   import CoinBadge from "./CoinBadge.svelte";
+  import Logo from "./Logo.svelte";
   import NavDrawer from "./nav/NavDrawer.svelte";
   import PatchButton from "./PatchButton.svelte";
   import StreakButton from "./StreakButton.svelte";
@@ -20,13 +21,8 @@
       <span class="min-[720px]:hidden"><NavDrawer /></span>
     {/if}
     <!-- On a phone, the patch button borrows the title's room for a while -->
-    <p
-      class={[
-        "text-[1.1rem] font-extrabold",
-        patchable && "max-[480px]:sr-only",
-      ]}
-    >
-      Pomdora
+    <p class={[patchable && "max-[480px]:sr-only"]}>
+      <Logo compact />
     </p>
   </div>
   <div class="flex gap-1.5 sm:gap-2">

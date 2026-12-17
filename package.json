@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "draw:companion": "node scripts/draw-companion.mjs",
+    "draw:logo": "node scripts/draw-logo.mjs",
     "test:online": "ONLINE_TESTS=1 vitest run tests/online.test.ts"
   },
   "repository": {

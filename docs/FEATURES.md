@@ -147,6 +147,7 @@ All sounds are generated in the browser with the Web Audio API: no files to down
 
 - **Default look:** a smooth (not pixelated) rounded triangle pointer with a black fill, a thick white outline and soft corners, like the reference image.
 - **Every cursor ships 5 images:** bitten, 3 healing stages, and whole. They are SVG, so they stay sharp on every screen. Shop cursors come in flavours (strawberry, chocolate, mint, blueberry, and a rare golden one).
+- **The bitten look:** the bite takes the whole wing, about a third of the cursor, so it leans to one side. The outline follows the bite, with three round tooth marks. Each healing stage grows some of it back, down to one nibble on the wing. The tip is never bitten, so clicks land where it points.
 - **How it works:** CSS `cursor: url(...) <tip x> <tip y>, auto`, switched with a CSS variable. The native cursor is never replaced by a DOM element, so it stays perfectly responsive.
 - The same themed arrow is used everywhere, including over buttons. Text fields keep the normal text cursor. A setting brings back the system cursor.
 

@@ -26,10 +26,10 @@
   import { history } from "$lib/history.svelte";
   import { account } from "$lib/online/account.svelte";
   import { room } from "$lib/online/room.svelte";
-  import { desktop, quiet, toasts } from "$lib/notify.svelte";
+  import { desktop, quiet } from "$lib/notify.svelte";
   import { calmMotion, settings } from "$lib/settings.svelte";
   import { stopHold } from "$lib/stop.svelte";
-  import { streak } from "$lib/streak.svelte";
+  import { showStreakNotices, streak } from "$lib/streak.svelte";
   import { ambient, unlockAudio } from "$lib/sound";
   import { timer } from "$lib/timer.svelte";
   import { tour } from "$lib/tour.svelte";
@@ -100,9 +100,7 @@
   $effect(() => ambient.setVolume(settings.current.ambientVolume));
 
   // A kind word from the streak (a freeze was used, or a fresh start)
-  $effect(() => {
-    if (streak.notice) toasts.show(streak.notice, 8000);
-  });
+  showStreakNotices();
 
   // The cursor (themed, maybe bitten), and focus healing its bite
   $effect(() => {

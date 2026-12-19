@@ -2,6 +2,7 @@
 // notify.svelte.ts: small messages in the app (toasts), and desktop
 // notifications for the few moments that matter when the tab is hidden.
 // ==========================================================
+import { untrack } from "svelte";
 import { settings } from "./settings.svelte";
 
 /** The only desktop notifications Pomdora will ever send. */
@@ -22,14 +23,19 @@ class Toasts {
   list = $state<Toast[]>([]);
   #next = 0;
 
+  // The list is read untracked: an effect that shows a toast must not
+  // depend on the list, or every toast that leaves would run it again
+  // (and each run shows another toast, without end).
+
   show(text: string, ms = 5000): void {
     const id = this.#next++;
-    this.list = [...this.list.slice(-2), { id, text }]; // at most 3 at once
+    const kept = untrack(() => this.list.slice(-2)); // at most 3 at once
+    this.list = [...kept, { id, text }];
     setTimeout(() => this.dismiss(id), ms);
   }
 
   dismiss(id: number): void {
-    this.list = this.list.filter((t) => t.id !== id);
+    this.list = untrack(() => this.list.filter((t) => t.id !== id));
   }
 }
 

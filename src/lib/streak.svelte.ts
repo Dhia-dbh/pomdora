@@ -4,6 +4,7 @@
 // ==========================================================
 import { dayKey } from "./dates";
 import { history, type SessionRecord } from "./history.svelte";
+import { toasts } from "./notify.svelte";
 import { persisted } from "./persisted.svelte";
 import { settings } from "./settings.svelte";
 import {
@@ -102,3 +103,16 @@ class Streak {
 }
 
 export const streak = new Streak();
+
+/**
+ * Shows the streak's kind word as a toast, once, then lets it go.
+ * Call it while a component starts (it sets up an effect).
+ */
+export function showStreakNotices(): void {
+  $effect(() => {
+    const notice = streak.notice;
+    if (!notice) return;
+    toasts.show(notice, 8000);
+    streak.notice = "";
+  });
+}

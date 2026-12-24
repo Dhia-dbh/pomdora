@@ -4,6 +4,18 @@
 import type { Plan } from "../plans.svelte";
 import type { BreakKind, Phase, TimerState } from "../timer.svelte";
 
+/** Where the room you're in is remembered, to rejoin it after a reload. */
+export const ROOM_KEY = "pomdora:room";
+
+/** The id of the room to rejoin, if any. */
+export function savedRoom(): string | null {
+  try {
+    return localStorage.getItem(ROOM_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export type RoomMode = "apart" | "host" | "anyone" | "vote";
 
 /** The four ways a room's clock can be controlled. */

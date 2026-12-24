@@ -4,6 +4,7 @@
   import CycleDots from "$lib/components/CycleDots.svelte";
   import Footer from "$lib/components/Footer.svelte";
   import HelpSection from "$lib/components/HelpSection.svelte";
+  import InterruptedPrompt from "$lib/components/InterruptedPrompt.svelte";
   import InfoStrip from "$lib/components/InfoStrip.svelte";
   import NavDock from "$lib/components/nav/NavDock.svelte";
   import NavRail from "$lib/components/nav/NavRail.svelte";
@@ -21,6 +22,7 @@
   import Tour from "$lib/components/Tour.svelte";
   import WeekStrip from "$lib/components/WeekStrip.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
+  import { untrack } from "svelte";
   import { shouldAskName } from "$lib/companion";
   import { cursor } from "$lib/cursor.svelte";
   import { history } from "$lib/history.svelte";
@@ -40,7 +42,7 @@
   // when the timer is free (not mid-session, not in a study room)
   $effect(() => {
     if (tour.seen || tour.active || timer.phase !== "idle") return;
-    if (room.current || timer.planOverride) return;
+    if (room.current || timer.planOverride || timer.interrupted) return;
     const id = setTimeout(() => {
       if (!room.current && timer.phase === "idle") tour.start();
     }, 900);
@@ -49,19 +51,27 @@
 
   // "What should I call you?": once, after the first finished session
   const askName = $derived(
-    shouldAskName({
-      asked: settings.current.nicknameAsked,
-      finishedSessions: history.sessions.filter(
-        (r) => r.outcome !== "abandoned",
-      ).length,
-      ringing: timer.ringing,
-      phase: timer.phase,
-    }),
+    !timer.interrupted &&
+      shouldAskName({
+        asked: settings.current.nicknameAsked,
+        finishedSessions: history.sessions.filter(
+          (r) => r.outcome !== "abandoned",
+        ).length,
+        ringing: timer.ringing,
+        phase: timer.phase,
+      }),
   );
 
-  // Online: restore a saved sign-in and keep sessions in sync
+  // On opening, in this order: a session that was cut off comes back (its
+  // focus may keep the streak), the streak is checked, and then the saved
+  // sign-in, which may bring back a study room's session
   $effect(() => {
-    void account.init();
+    void untrack(async () => {
+      await timer.recover();
+      void streak.init();
+      await account.init();
+      if (!account.signedIn) timer.roomGone();
+    });
   });
   // Back into your study room after a reload, and keep the room posted
   // on what you're doing
@@ -83,9 +93,8 @@
     return () => clearTimeout(id);
   });
 
-  // Check the streak now, and every minute in case midnight passes
+  // Check the streak every minute, in case midnight passes
   $effect(() => {
-    void streak.init();
     const id = setInterval(() => streak.check(), 60_000);
     return () => clearInterval(id);
   });
@@ -159,7 +168,9 @@
       ? `🔔 ${timer.ringReason === "overboard" ? "Time for a break?" : timer.phaseLabel} | Pomdora`
       : timer.isRunning
         ? `${timer.clockText} · ${timer.phaseLabel} | Pomdora`
-        : "Pomdora",
+        : timer.toAsk
+          ? "Session interrupted | Pomdora"
+          : "Pomdora",
   );
 
   // ===== Keyboard: Space = the big button, hold R = stop =====
@@ -304,5 +315,8 @@
 {/if}
 {#if timer.asking}
   <OverboardPrompt />
+{/if}
+{#if timer.toAsk}
+  <InterruptedPrompt cp={timer.toAsk} />
 {/if}
 <Tour />

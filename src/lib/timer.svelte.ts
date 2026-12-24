@@ -4,7 +4,11 @@
 // it stores *when* the phase ends, so background tabs stay accurate.
 // On the Free plan, focus counts up instead: it stores when focus
 // started (moved on by pauses), and the break is earned from it.
+// The running session is written down as it goes (checkpoints.ts). One
+// that was cut off (a closed tab, a crash, a sleeping computer) comes
+// back as a question: carry on, or save it as it is?
 // ==========================================================
+import { on } from "svelte/events";
 import {
   BREAK_MESSAGES,
   BUTTON_LABELS,
@@ -20,6 +24,8 @@ import {
   type BreakOffer,
   type Round,
 } from "./breaks";
+import * as checkpoints from "./checkpoints";
+import type { Checkpoint } from "./checkpoints";
 import { earnsFinishBonus, PASS_FROM, PRICES } from "./coins";
 import { dayKey } from "./dates";
 import {
@@ -30,7 +36,8 @@ import {
   pick,
 } from "./format";
 import { history, type Outcome, type SessionRecord } from "./history.svelte";
-import { notify } from "./notify.svelte";
+import { notify, toasts } from "./notify.svelte";
+import { savedRoom } from "./online/rooms";
 import { persisted } from "./persisted.svelte";
 import { plans, type Plan } from "./plans.svelte";
 import { settings } from "./settings.svelte";
@@ -73,6 +80,19 @@ const HOUR = 60 * MINUTE;
 /** A free session longer than this is saved as this long (16 h, the
  *  most the server accepts in a day): a timer left running overnight. */
 export const LONGEST_FREE_MIN = 16 * 60;
+
+/** The running session is written down this often (and on any change). */
+const CHECKPOINT_EVERY_MS = 5000;
+/** The clock jumped by more than this while focusing: the computer slept,
+ *  or the browser hung. (Background tabs tick once a minute, so not less.) */
+const AWAY_MS = 2 * MINUTE;
+/** The same, where a stopped page says nothing about you: a phone with its
+ *  screen off, or a tab the browser froze to save power. */
+const AWAY_FROZEN_MS = HOUR;
+/** Less focus than this isn't worth a question. */
+const WORTH_ASKING_MS = 10 * 1000;
+/** A session from another day can be resumed for this long. */
+const RESUME_WITHIN_MS = 4 * HOUR;
 
 /**
  * The long-break cycle counts today's finished sessions from `base`. After
@@ -122,6 +142,13 @@ export class Timer {
   offer = $state<BreakOffer>({ short: SHORTEST_BREAK, long: null });
   breakAdjust = $state(0); // the user's − / + on the earned break
   #breakFrom = 0; // when the current break started
+  // ===== Sessions that were cut off =====
+  /** A session that was cut off, until the user (or the room) decides. */
+  interrupted = $state<Checkpoint | null>(null);
+  #id = ""; // this session's id, here and in the history
+  #lastSeen = Date.now(); // the last time we were running for sure
+  #frozen = false; // the browser said it's freezing this tab
+  #written = { id: "", state: "", at: 0 }; // the last checkpoint
 
   /**
    * Set by a shared study room: decides whether, and when, a user's action
@@ -263,7 +290,7 @@ export class Timer {
     this.pausesUsed = 0;
   }
 
-  /** Saves the session that is ending to the history. */
+  /** Saves the session that is ending. */
   #saveSession(outcome: Outcome): void {
     const now = this.#clock();
     const workedMin =
@@ -271,23 +298,31 @@ export class Timer {
         ? Math.floor((this.sessionMinutes * MINUTE - this.remaining) / MINUTE)
         : this.workedMinutes;
     if (workedMin < 1) return; // reset straight away: nothing to remember
-    const record = {
-      id: crypto.randomUUID(),
+    this.#record({
+      id: this.#id || crypto.randomUUID(),
       start: this.#startedAt,
       end: outcome === "abandoned" ? now : this.#focusEndedAt,
       plannedMin: this.sessionMinutes, // 0 on the Free plan
       workedMin,
       pauses: this.pausesUsed,
       outcome,
-    };
-    if (record.plannedMin === 0) this.#addToRound(record.workedMin);
+    });
+  }
+
+  /** Adds a session to the history, with the streak and coins it earns. */
+  #record(record: SessionRecord): void {
+    // One that was cut off on another day isn't part of today's round
+    if (record.plannedMin === 0 && dayKey(record.end) === dayKey()) {
+      this.#addToRound(record.workedMin);
+    }
     history.add(record);
     streak.note(record);
     // The day's first bonus goes to its first session that earns a bonus
     const minimum = settings.current.streakMinimum;
     const earns = (r: SessionRecord) => earnsFinishBonus(r, minimum);
     const firstFinished =
-      earns(record) && history.onDay(dayKey()).filter(earns).length === 1;
+      earns(record) &&
+      history.onDay(dayKey(record.start)).filter(earns).length === 1;
     wallet.onSession(record, firstFinished);
     wallet.onStreak(streak.length);
   }
@@ -317,6 +352,7 @@ export class Timer {
     }
     this.#clearSession();
     this.phase = "focus";
+    this.#id = crypto.randomUUID();
     this.#startedAt = this.#clock();
     this.focusFrom = this.#startedAt;
     // Free: no end time; the session ends when you take a break
@@ -567,6 +603,12 @@ export class Timer {
    * change that ends a session saves it here too.
    */
   restore(s: TimerState): void {
+    const mine = this.interrupted;
+    const goesOn =
+      mine?.startedAt === s.startedAt && ["focus", "paused"].includes(s.phase);
+    if (goesOn)
+      this.interrupted = null; // back in it, nothing lost
+    else if (mine) this.#keepInterrupted(mine);
     const sessionOver = ["break", "break-done", "idle"].includes(s.phase);
     const was = this.phase;
     if (sessionOver && was === "focus-done") {
@@ -583,6 +625,8 @@ export class Timer {
     if (s.phase === "focus" && s.startedAt !== this.#startedAt) {
       this.#clearSession();
     }
+    if (goesOn) this.#id = mine!.id;
+    else if (s.startedAt !== this.#startedAt) this.#id = crypto.randomUUID();
     this.#startedAt = s.startedAt;
     this.phase = s.phase;
     this.endTime = s.endTime;
@@ -690,8 +734,226 @@ export class Timer {
 
   /** Starts ticking; returns a function that stops it. */
   start(): () => void {
-    const id = setInterval(() => this.tick(), 250);
-    return () => clearInterval(id);
+    this.#lastSeen = Date.now();
+    const id = setInterval(() => this.#pulse(), 250);
+    // The last chances to write the session down before the page goes
+    const leaving = () => this.#pulse(true);
+    const off = [
+      on(window, "pagehide", leaving),
+      on(document, "visibilitychange", () => document.hidden && leaving()),
+      on(document, "freeze", () => {
+        leaving();
+        this.#frozen = true;
+      }),
+      // Brought back by the Back button, as it was when it was left: its
+      // session may have gone on elsewhere since
+      on(window, "pageshow", (event) => event.persisted && location.reload()),
+    ];
+    return () => {
+      clearInterval(id);
+      for (const stop of off) stop();
+    };
+  }
+
+  // ===== Sessions that were cut off =====
+  /** One heartbeat: were we away? Then tick, and write the session down. */
+  #pulse(leaving = false): void {
+    const now = Date.now();
+    const limit =
+      this.#frozen || matchMedia("(pointer: coarse)").matches
+        ? AWAY_FROZEN_MS
+        : AWAY_MS;
+    // In a shared room the clock is everyone's: it runs on without you
+    const away = now - this.#lastSeen > limit && !this.gate;
+    if (away && this.phase === "focus") this.#cutOff();
+    this.#frozen = false;
+    this.#lastSeen = now;
+    if (!leaving) this.tick();
+    this.#writeDown(leaving);
+  }
+
+  #checkpoint(): Checkpoint {
+    return {
+      ...this.snapshot(),
+      id: this.#id,
+      seen: this.#lastSeen,
+      plan: this.plan,
+      shared: !!this.gate,
+      focusFrom: this.focusFrom,
+      focusEndedAt: this.#focusEndedAt,
+      finishedEarlyAt: this.#finishedEarlyAt,
+      workedMs: this.#workedMs,
+      offer: this.offer,
+      breakAdjust: this.breakAdjust,
+      breakFrom: this.#breakFrom,
+      reminded: this.#reminded,
+    };
+  }
+
+  /** Writes the session down when it changed, and every few seconds. */
+  #writeDown(now = false): void {
+    const live = this.isRunning || this.phase === "focus-done";
+    const { id, state, at } = this.#written;
+    if (id && (!live || id !== this.#id)) {
+      checkpoints.drop(id); // over, and in the history
+      this.#written = { id: "", state: "", at: 0 };
+    }
+    if (!live || !this.#id) return;
+    if (id !== this.#id) checkpoints.hold(this.#id);
+    const next = `${this.phase} ${this.pausesUsed} ${this.breakAdjust}`;
+    const due = this.#lastSeen - at >= CHECKPOINT_EVERY_MS;
+    if (!now && !due && id === this.#id && state === next) return;
+    if (checkpoints.save(this.#checkpoint())) {
+      this.#written = { id: this.#id, state: next, at: this.#lastSeen };
+    }
+  }
+
+  /** We were away mid-focus: the session waits where we last saw it. */
+  #cutOff(): void {
+    const cp = this.#checkpoint();
+    checkpoints.save(cp);
+    this.#written = { id: "", state: "", at: 0 }; // kept until the answer
+    this.stopAlarm();
+    this.#clearSession();
+    this.phase = "idle";
+    this.message = "Your session is waiting for you.";
+    this.#ask(cp);
+  }
+
+  /** Looks for sessions that were cut off. Call it once, on opening. */
+  async recover(): Promise<void> {
+    await history.ready;
+    await checkpoints.watch((cp) => this.#found(cp));
+  }
+
+  #found(cp: Checkpoint): void {
+    const now = this.#clock();
+    if (cp.phase === "break") return this.#foundBreak(cp);
+    const saved = history.sessions.some((r) => r.id === cp.id);
+    if (saved || checkpoints.focusedMs(cp) < WORTH_ASKING_MS) {
+      return checkpoints.drop(cp.id);
+    }
+    const recent =
+      dayKey(cp.startedAt) === dayKey() || now - cp.seen < RESUME_WITHIN_MS;
+    const hasPlan = plans.all.some((p) => p.id === cp.plan.id);
+    if (cp.shared && savedRoom()) {
+      this.interrupted = cp; // the room says if it goes on: see restore()
+    } else if (recent && hasPlan && !checkpoints.isFinished(cp)) {
+      this.#ask(cp);
+    } else {
+      this.#keepInterrupted(cp);
+    }
+  }
+
+  /** A break goes on by the clock, whether we're here or not. */
+  #foundBreak(cp: Checkpoint): void {
+    const today = dayKey(cp.breakFrom) === dayKey();
+    if (cp.shared || !today || this.phase !== "idle") {
+      return checkpoints.drop(cp.id);
+    }
+    this.#carryOn(cp);
+    if (this.now < cp.endTime) {
+      this.message = BREAK_MESSAGES[cp.breakKind];
+      return;
+    }
+    this.#noteBreakTaken();
+    this.#clearSession();
+    this.phase = "idle";
+    checkpoints.drop(cp.id);
+  }
+
+  /** One question at a time: an older session is saved as it is. */
+  #ask(cp: Checkpoint): void {
+    if (this.interrupted) this.#keepInterrupted(this.interrupted);
+    this.interrupted = cp;
+  }
+
+  /** The cut-off session to ask about now, if it's a good moment. */
+  get toAsk(): Checkpoint | null {
+    const free = this.phase === "idle" || this.phase === "break-done";
+    return free && !this.interrupted?.shared ? this.interrupted : null;
+  }
+
+  /** Saves a cut-off session with the focus it had; returns its minutes. */
+  #keep(cp: Checkpoint): number {
+    const record = checkpoints.toRecord(cp, LONGEST_FREE_MIN);
+    if (this.interrupted?.id === cp.id) this.interrupted = null;
+    if (record.workedMin >= 1) this.#record(record);
+    if (!this.isRunning) {
+      cycle.current = { ...cycle.current, stoppedAt: record.end };
+    }
+    checkpoints.drop(cp.id);
+    return record.workedMin;
+  }
+
+  /** The same, with a note, when there was nothing to ask. */
+  #keepInterrupted(cp: Checkpoint): void {
+    const minutes = this.#keep(cp);
+    if (minutes < 1) return;
+    toasts.show(
+      `Your last session was cut off. Its ${formatMinutes(minutes)} of focus are saved. 🌱`,
+      9000,
+    );
+  }
+
+  /** The room isn't coming back: its cut-off session is yours to keep. */
+  roomGone(): void {
+    if (this.interrupted?.shared) this.#keepInterrupted(this.interrupted);
+  }
+
+  /** Puts the timer back exactly where a checkpoint left it. */
+  #carryOn(cp: Checkpoint): void {
+    if (cp.plan.id !== plans.current.id) plans.select(cp.plan.id);
+    this.#id = cp.id;
+    this.#startedAt = cp.startedAt;
+    this.phase = cp.phase;
+    this.endTime = cp.endTime;
+    this.remainingMs = cp.remainingMs;
+    this.pausedAt = cp.pausedAt;
+    this.pausesUsed = cp.pausesUsed;
+    this.breakKind = cp.breakKind;
+    this.focusFrom = cp.focusFrom;
+    this.#focusEndedAt = cp.focusEndedAt;
+    this.#finishedEarlyAt = cp.finishedEarlyAt;
+    this.#workedMs = cp.workedMs;
+    this.offer = cp.offer;
+    this.breakAdjust = cp.breakAdjust;
+    this.#breakFrom = cp.breakFrom;
+    this.#reminded = cp.reminded;
+    this.#clock();
+  }
+
+  /**
+   * The answer to "Your session was interrupted":
+   * - "resume": carry on from there; the time away isn't focus.
+   * - "count": you kept focusing, so the time away counts too.
+   * - "hold": not now. It waits, paused, and nothing is lost.
+   * - "finish": save it with the focus it had.
+   */
+  answerInterrupted(answer: "resume" | "count" | "hold" | "finish"): void {
+    const cp = this.interrupted;
+    if (!cp) return;
+    if (answer === "finish") {
+      const minutes = this.#keep(cp);
+      this.phase = "idle";
+      this.message =
+        minutes < 1
+          ? "Stopped. A full session is ready when you are."
+          : `${formatMinutes(minutes)} of focus saved. Every minute counted. 🌱`;
+      return;
+    }
+    this.interrupted = null;
+    this.#carryOn(cp);
+    if (cp.phase === "focus" && answer !== "count") {
+      // As if you had paused at the moment it was cut off
+      this.phase = "paused";
+      this.pausedAt = cp.seen;
+      this.remainingMs = cp.endTime - cp.seen;
+    }
+    if (answer === "resume") this.resume();
+    else if (answer === "hold") {
+      this.message = "Paused where you left off. The clock waits for you.";
+    } else this.message = "Welcome back. That time counts too.";
   }
 }
 

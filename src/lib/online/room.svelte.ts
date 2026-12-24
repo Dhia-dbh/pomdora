@@ -13,6 +13,8 @@ import { account } from "./account.svelte";
 import { supabase } from "./client";
 import {
   MODES,
+  ROOM_KEY,
+  savedRoom,
   statusOf,
   type RoomMode,
   type RoomRow,
@@ -35,8 +37,6 @@ interface Proposal {
   expires_at: string;
   passed: boolean;
 }
-
-const SAVED = "pomdora:room";
 
 class Room {
   current = $state<RoomRow | null>(null);
@@ -98,7 +98,7 @@ class Room {
 
   /** Back into the room you were in, after a reload. */
   async rejoin(): Promise<void> {
-    const id = localStorage.getItem(SAVED);
+    const id = savedRoom();
     if (!id || !account.signedIn || this.current) return;
     const sb = await supabase();
     const { data } = await sb
@@ -107,7 +107,10 @@ class Room {
       .eq("id", id)
       .maybeSingle();
     if (data) await this.#enter(data as RoomRow);
-    else localStorage.removeItem(SAVED);
+    else {
+      localStorage.removeItem(ROOM_KEY);
+      timer.roomGone();
+    }
   }
 
   /** Tells the room what you're doing (called when it changes). */
@@ -130,7 +133,7 @@ class Room {
   async #enter(r: RoomRow): Promise<void> {
     await this.#exit();
     this.current = r;
-    localStorage.setItem(SAVED, r.id);
+    localStorage.setItem(ROOM_KEY, r.id);
     const sb = await supabase();
     const me = account.user!.id;
     const channel = sb.channel(`room:${r.id}`, {
@@ -181,6 +184,7 @@ class Room {
       timer.planOverride = { id: "room", name: r.name, ...r.plan };
       timer.gate = (action, run) => void this.#gate(action, run);
       if (r.timer) timer.restore(r.timer);
+      else timer.roomGone();
     }
     toasts.show(`You're in ${r.name}: ${MODES[r.mode].name.toLowerCase()}. 👋`);
   }
@@ -196,7 +200,7 @@ class Room {
     this.ballot = null;
     timer.gate = null;
     timer.planOverride = null;
-    localStorage.removeItem(SAVED);
+    localStorage.removeItem(ROOM_KEY);
   }
 
   /** Every timer action in a shared room comes through here. */

@@ -34,6 +34,12 @@ Written on 2026-12-07 from the "Features to discuss" list in [STACK.md](STACK.md
   - Records live in IndexedDB (`idb-keyval`, about 1 KB). Years of sessions would outgrow localStorage.
   - Today's stats are computed from the log instead of being stored separately.
   - The timer writes a record when a session ends, is finished early or is reset.
+- **Interrupted sessions.** The running session is written down every 5 s, on every change, and when the page is hidden, frozen or closed (`checkpoints.ts`), so a closed tab, a crash or a power cut costs a few seconds at most.
+  - On return, a window asks: **Resume** (the time away isn't focus), **Finish here** (saved with the focus it had), or, if you kept focusing, count the time away too (offered for up to 4 h, never past the plan's end). Closing the window leaves the session paused.
+  - The same question comes when the clock jumped by more than 2 min mid-focus: the computer slept, or the browser hung. On touch devices, and in tabs the browser froze to save power, a stopped page says little about you: time keeps counting, and it only asks after an hour.
+  - Saved without asking, with a note: a session that had finished, and one from another day (unless it stopped less than 4 h ago). Under 10 s of focus is let go.
+  - A session running in another tab is left alone (each one holds a Web Lock); if that tab closes, the other one asks.
+  - In a shared study room, the room's timer decides: back in the same session if it's still on, your minutes saved if not.
 - **Settings panel.** All options go in one place (see §12).
 - **Motion setting:** Follow system (default) / Reduced / Full.
 

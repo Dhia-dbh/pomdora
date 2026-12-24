@@ -31,6 +31,7 @@ Decided on 2026-12-07. Use this as the starting point for planning changes.
 | Sidebar, dialogs, menus | shadcn-svelte                                                                                                                           |
 | State and settings      | Svelte runes + `PersistedState` from `runed` (localStorage)                                                                             |
 | Session history         | IndexedDB through `idb-keyval`                                                                                                          |
+| Running session         | Checkpoints in IndexedDB (survives a hard crash) and localStorage (written while a tab closes), see `checkpoints.ts`                    |
 | Motion                  | Built-in `svelte/transition`, `svelte/animate`, `svelte/motion` (`Spring`, `Tween`). Every animation respects `prefers-reduced-motion`. |
 | Sounds                  | Web Audio API: every sound is generated in the browser, no audio files                                                                  |
 | Notifications           | Browser Notification API                                                                                                                |

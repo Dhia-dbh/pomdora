@@ -18,6 +18,10 @@
         : ""}.
     </p>
     <p>
+      <strong>Closed the tab by accident?</strong> Your focus time is kept: open Pomdora
+      again to resume the session, or save it as it is.
+    </p>
+    <p>
       <strong>Too much movement?</strong> Settings → Look → Animations → Calm turns
       it off. The companion can be hidden there too.
     </p>
